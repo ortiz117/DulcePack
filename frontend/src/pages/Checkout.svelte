@@ -11,13 +11,15 @@
     discount: number;
     orderTotal: number;
     navigate: (path: string) => void;
-    completeOrder: () => void;
+    completeOrder: (details: { customerName: string; deliveryAddress: string }) => void;
   } = $props();
   let notice = $state('');
+  let customerName = $state('');
+  let deliveryAddress = $state('');
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    completeOrder();
+    completeOrder({ customerName, deliveryAddress });
   }
 </script>
 
@@ -31,8 +33,8 @@
       <section class="form-card" aria-labelledby="delivery-title">
         <h2 id="delivery-title">Datos de entrega</h2>
         <div class="fields">
-          <label class="full-name">Nombre completo<input required autocomplete="name" placeholder="Isaac Ortiz" /></label>
-          <label class="address">Dirección<input required autocomplete="street-address" placeholder="Calle y número" /></label>
+          <label class="full-name">Nombre completo<input required autocomplete="name" placeholder="Isaac Ortiz" bind:value={customerName} /></label>
+          <label class="address">Dirección<input required autocomplete="street-address" placeholder="Calle y número" bind:value={deliveryAddress} /></label>
           <label>Ciudad<input autocomplete="address-level2" placeholder="Ciudad" /></label>
           <label>Código postal<input inputmode="numeric" autocomplete="postal-code" pattern={'[0-9]{5}'} placeholder="00000" /></label>
         </div>

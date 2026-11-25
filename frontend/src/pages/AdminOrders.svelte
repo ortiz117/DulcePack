@@ -1,10 +1,40 @@
 <script lang="ts">
   import AdminShell from '../components/AdminShell.svelte';
-  import { adminOrders } from '../data/admin';
-  import type { AdminOrder } from '../data/admin';
+  import { fetchAdminOrders, updateOrderStatus } from '../lib/api/orders';
 
   let { navigate }: { navigate: (path: string) => void } = $props();
+  type AdminOrder = {
+    id: string; customer: string; email: string; address: string;
+    items: { product: string; quantity: number; unitPrice: number }[];
+    shipping: number; total: number; date: string;
+    status: 'Pendiente' | 'Preparando' | 'Enviado' | 'Entregado' | 'Cancelado';
+    nextStatus: 'PREPARING' | 'SHIPPED' | 'DELIVERED' | null;
+  };
+  const labels = { PENDING: 'Pendiente', PREPARING: 'Preparando', SHIPPED: 'Enviado', DELIVERED: 'Entregado', CANCELLED: 'Cancelado' } as const;
+  const next = { PENDING: 'PREPARING', PREPARING: 'SHIPPED', SHIPPED: 'DELIVERED' } as const;
+  let adminOrders = $state<AdminOrder[]>([]);
+  let notice = $state('');
   let selectedOrder = $state<AdminOrder | null>(null);
+  $effect(() => {
+    fetchAdminOrders(0, 100).then(page => adminOrders = page.content.map(order => ({
+      id: order.code, customer: order.customerName, email: order.email, address: order.deliveryAddress,
+      items: order.items.map(item => ({ product: item.productName, quantity: item.quantity, unitPrice: item.unitPrice })),
+      shipping: order.shipping, total: order.total,
+      date: new Date(order.createdAt).toLocaleDateString('es-MX'),
+      status: labels[order.status],
+      nextStatus: next[order.status as keyof typeof next] ?? null,
+    }))).catch(error => notice = error.message);
+  });
+  async function advance(order: AdminOrder) {
+    if (!order.nextStatus) return;
+    try {
+      const updated = await updateOrderStatus(order.id, order.nextStatus);
+      adminOrders = adminOrders.map(item => item.id === order.id ? { ...item,
+        status: labels[updated.status], nextStatus: next[updated.status as keyof typeof next] ?? null } : item);
+      selectedOrder = selectedOrder?.id === order.id ? { ...selectedOrder,
+        status: labels[updated.status], nextStatus: next[updated.status as keyof typeof next] ?? null } : selectedOrder;
+    } catch (error) { notice = error instanceof Error ? error.message : 'No fue posible actualizar el pedido.'; }
+  }
 </script>
 
 <svelte:head><title>Pedidos administrativos | DulcePack</title></svelte:head>
@@ -21,7 +51,7 @@
             <tr>
               <th scope="row">{order.id}</th><td>{order.customer}</td><td>${order.total}</td><td>{order.date}</td>
               <td><span class:pending={order.status === 'Pendiente'} class:cancelled={order.status === 'Cancelado'} class="status-badge">{order.status}</span></td>
-              <td><button type="button" aria-label={`Ver detalle de ${order.id}`} onclick={() => selectedOrder = order}>Ver detalle</button></td>
+              <td><button type="button" aria-label={`Ver detalle de ${order.id}`} onclick={() => selectedOrder = order}>Ver detalle</button> <button type="button" aria-label={`Avanzar estado de ${order.id}`} disabled={!order.nextStatus} onclick={() => advance(order)}>Avanzar</button></td>
             </tr>
           {/each}
         </tbody>

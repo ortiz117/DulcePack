@@ -5,11 +5,19 @@
   import Button from '../components/Button.svelte';
   import ProductCard from '../components/ProductCard.svelte';
   import Icon from '../components/Icon.svelte';
-  import { categories, featuredProducts } from '../data/home';
+  import { fetchCategories, searchProducts } from '../lib/api/catalog';
+  import type { Category } from '../types/product';
   import heroImage from '../assets/fiesta-hero.webp';
   import type { CategoryId, Product } from '../types/product';
 
   let { navigate, cartCount, addToCart }: { navigate: (path: string) => void; cartCount: number; addToCart: (product: Product, quantity?: number) => void } = $props();
+  let categories = $state<Category[]>([]);
+  let featuredProducts = $state<Product[]>([]);
+  let loadError = $state('');
+  $effect(() => {
+    fetchCategories().then(value => categories = value).catch(error => loadError = error.message);
+    searchProducts().then(value => featuredProducts = value.slice(0, 4)).catch(error => loadError = error.message);
+  });
 
   // Estado efímero de esta vista. No crea pedidos ni persiste un carrito real.
   let categoryFilter = $state<CategoryId | ''>('');

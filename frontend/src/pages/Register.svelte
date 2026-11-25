@@ -1,7 +1,10 @@
 <script lang="ts">
   import Brand from '../components/Brand.svelte';
 
-  let { navigate, register }: { navigate: (path: string) => void; register: (name: string) => void } = $props();
+  let { navigate, register }: {
+    navigate: (path: string) => void;
+    register: (name: string, email: string, password: string) => void;
+  } = $props();
   let name = $state('');
   let email = $state('');
   let password = $state('');
@@ -14,7 +17,7 @@
       notice = 'Las contraseñas no coinciden. Revisa ambos campos.';
       return;
     }
-    register(name);
+    register(name, email, password);
   }
 </script>
 
