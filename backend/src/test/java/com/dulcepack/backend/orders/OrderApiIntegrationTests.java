@@ -42,6 +42,29 @@ class OrderApiIntegrationTests {
     void clearOrders() {
         orderRepository.deleteAll();
         jdbcTemplate.execute("ALTER TABLE orders ALTER COLUMN id RESTART WITH 1");
+        jdbcTemplate.update("delete from cart_items");
+        jdbcTemplate.update("delete from carts");
+        seedProduct("20000000-0000-0000-0000-000000000001", "fiesta", "Pack Fiesta Dulce", 189.00,
+                "10000000-0000-0000-0000-000000000003", "DULCE", "pack fiesta dulce");
+        seedProduct("20000000-0000-0000-0000-000000000002", "picosita", "Box Picosita", 159.00,
+                "10000000-0000-0000-0000-000000000002", "PICANTE", "box picosita chamoy");
+        jdbcTemplate.update("update product_inventory set available = 50");
+    }
+
+    private void seedProduct(String id, String slug, String name, double price, String categoryId,
+            String flavor, String searchText) {
+        jdbcTemplate.update("""
+                insert into products(id, slug, name, short_name, description, search_text, price, currency,
+                    category_id, flavor, tags, created_at, updated_at)
+                select ?, ?, ?, ?, ?, ?, ?, 'MXN', ?, ?, '[]', current_timestamp, current_timestamp
+                where not exists (select 1 from products where slug = ?)
+                """, java.util.UUID.fromString(id), slug, name, name, "Demo", searchText,
+                java.math.BigDecimal.valueOf(price), java.util.UUID.fromString(categoryId), flavor, slug);
+        jdbcTemplate.update("""
+                insert into product_inventory(product_id, available, minimum_stock, version, updated_at)
+                select id, 50, 5, 0, current_timestamp from products where slug = ?
+                  and not exists (select 1 from product_inventory i where i.product_id = products.id)
+                """, slug);
     }
 
     @Test
@@ -60,13 +83,13 @@ class OrderApiIntegrationTests {
                       "couponCode": "DULCE50",
                       "items": [
                         {
-                          "productId": "fiesta-dulce",
+                          "productSlug": "fiesta",
                           "productName": "Nombre manipulado",
                           "quantity": 2,
                           "unitPrice": 0.01
                         },
                         {
-                          "productId": "box-picosita",
+                          "productSlug": "picosita",
                           "productName": "Otro nombre manipulado",
                           "quantity": 1,
                           "unitPrice": 0.01
@@ -199,17 +222,17 @@ class OrderApiIntegrationTests {
         String longAddress = "x".repeat(301);
         String longProductId = "x".repeat(101);
 
-        createExpectingBadRequest(CUSTOMER, requestBody(longName, "isaac@email.com", "Calle 1", "fiesta-dulce", 1, null));
-        createExpectingBadRequest(CUSTOMER, requestBody("Isaac", "isaac@email.com", longAddress, "fiesta-dulce", 1, null));
+        createExpectingBadRequest(CUSTOMER, requestBody(longName, "isaac@email.com", "Calle 1", "fiesta", 1, null));
+        createExpectingBadRequest(CUSTOMER, requestBody("Isaac", "isaac@email.com", longAddress, "fiesta", 1, null));
         createExpectingBadRequest(CUSTOMER, requestBody("Isaac", "isaac@email.com", "Calle 1", longProductId, 1, null));
-        createExpectingBadRequest(CUSTOMER, requestBody("Isaac", "isaac@email.com", "Calle 1", "fiesta-dulce", 1_000_001, null));
+        createExpectingBadRequest(CUSTOMER, requestBody("Isaac", "isaac@email.com", "Calle 1", "fiesta", 1_000_001, null));
     }
 
     @Test
     void rejectsAuthenticationNamesThatExceedOwnerColumnLimit() throws Exception {
         createExpectingBadRequest(
             "x".repeat(255),
-            requestBody("Isaac", "isaac@email.com", "Calle 1", "fiesta-dulce", 1, null)
+            requestBody("Isaac", "isaac@email.com", "Calle 1", "fiesta", 1, null)
         );
     }
 
@@ -217,8 +240,80 @@ class OrderApiIntegrationTests {
     void rejectsUnknownCouponsInsteadOfAcceptingAnIncoherentDiscount() throws Exception {
         createExpectingBadRequest(
             CUSTOMER,
-            requestBody("Isaac", "isaac@email.com", "Calle 1", "fiesta-dulce", 1, "DESCUENTO-INVENTADO")
+            requestBody("Isaac", "isaac@email.com", "Calle 1", "fiesta", 1, "DESCUENTO-INVENTADO")
         );
+    }
+
+    @Test
+    @WithMockUser(username = CUSTOMER, roles = "CUSTOMER")
+    void creatingAnOrderDecrementsRealInventory() throws Exception {
+        mockMvc.perform(post("/api/orders").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody("Isaac", "isaac@email.com", "Calle 1", "fiesta", 2, null)))
+            .andExpect(status().isCreated());
+        org.assertj.core.api.Assertions.assertThat(available("fiesta")).isEqualTo(48);
+    }
+
+    @Test
+    @WithMockUser(username = CUSTOMER, roles = "CUSTOMER")
+    void idempotencyKeyReturnsTheSameOrderAndDoesNotDecrementStockTwice() throws Exception {
+        String body = requestBody("Isaac", "isaac@email.com", "Calle 1", "fiesta", 1, null);
+        String first = mockMvc.perform(post("/api/orders").with(csrf())
+                .header("Idempotency-Key", "checkout-123")
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String second = mockMvc.perform(post("/api/orders").with(csrf())
+                .header("Idempotency-Key", "checkout-123")
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat((String)
+                com.jayway.jsonpath.JsonPath.read(first, "$.code"))
+            .isEqualTo(com.jayway.jsonpath.JsonPath.read(second, "$.code"));
+        org.assertj.core.api.Assertions.assertThat(available("fiesta")).isEqualTo(49);
+        org.assertj.core.api.Assertions.assertThat(orderRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @WithMockUser(username = CUSTOMER, roles = "CUSTOMER")
+    void couponStoredInTheCartIsAppliedWhenTheOrderOmitsIt() throws Exception {
+        var cart = mockMvc.perform(post("/api/cart/items").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productSlug\":\"fiesta\",\"quantity\":1}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getCookie("DP_CART");
+        mockMvc.perform(post("/api/cart/coupon").with(csrf()).cookie(cart)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"DULCE50\"}"))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/orders").with(csrf()).cookie(cart)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody("Isaac", "isaac@email.com", "Calle 1", "fiesta", 1, null)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.discount").value(50.00))
+            .andExpect(jsonPath("$.total").value(218.00));
+        mockMvc.perform(get("/api/cart").cookie(cart))
+            .andExpect(jsonPath("$.itemCount").value(0));
+    }
+
+    @Test
+    @WithMockUser(username = CUSTOMER, roles = "CUSTOMER")
+    void reservationsInOtherCartsPreventOverselling() throws Exception {
+        mockMvc.perform(post("/api/cart/items").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productSlug\":\"fiesta\",\"quantity\":50}"))
+            .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/orders").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody("Isaac", "isaac@email.com", "Calle 1", "fiesta", 1, null)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("INSUFFICIENT_STOCK"));
+        org.assertj.core.api.Assertions.assertThat(available("fiesta")).isEqualTo(50);
+    }
+
+    private int available(String slug) {
+        return jdbcTemplate.queryForObject("""
+                select i.available from product_inventory i
+                join products p on p.id = i.product_id where p.slug = ?
+                """, Integer.class, slug);
     }
 
     private String createOrderAs(String username) throws Exception {
@@ -226,7 +321,7 @@ class OrderApiIntegrationTests {
                 .with(user(username).roles("CUSTOMER"))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody("Isaac Ortiz", "isaac@email.com", "Av. Universidad 120, Col. Centro", "fiesta-dulce", 1, null)))
+                .content(requestBody("Isaac Ortiz", "isaac@email.com", "Av. Universidad 120, Col. Centro", "fiesta", 1, null)))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()
@@ -259,7 +354,7 @@ class OrderApiIntegrationTests {
               "deliveryAddress": "%s",
               "couponCode": %s,
               "items": [{
-                "productId": "%s",
+                "productSlug": "%s",
                 "quantity": %d
               }]
             }

@@ -18,7 +18,7 @@ public record CreateOrderRequest(
     @NotEmpty @Size(max = 100) List<@Valid Item> items
 ) {
     public record Item(
-        @NotBlank @Size(max = 100) String productId,
+        @NotBlank @Size(max = 100) String productSlug,
         @Positive @Max(100_000) int quantity
     ) {
     }

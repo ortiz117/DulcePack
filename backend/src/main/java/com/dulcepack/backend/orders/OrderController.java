@@ -6,6 +6,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,9 +30,11 @@ class OrderController {
     @PostMapping
     ResponseEntity<OrderResponse> create(
         @Valid @RequestBody CreateOrderRequest request,
-        Authentication authentication
+        Authentication authentication,
+        @CookieValue(name = "DP_CART", required = false) String cartToken,
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
-        var order = orderService.create(request, authentication.getName());
+        var order = orderService.create(request, authentication.getName(), cartToken, idempotencyKey);
         return ResponseEntity.created(URI.create("/api/orders/" + order.code())).body(order);
     }
 

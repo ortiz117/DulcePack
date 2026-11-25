@@ -62,6 +62,9 @@ class OrderEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "idempotency_key", length = 100, unique = true)
+    private String idempotencyKey;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItemEntity> items = new ArrayList<>();
 
@@ -77,7 +80,8 @@ class OrderEntity {
         BigDecimal shipping,
         BigDecimal discount,
         BigDecimal total,
-        Instant createdAt
+        Instant createdAt,
+        String idempotencyKey
     ) {
         this.ownerSubject = ownerSubject;
         this.customerName = customerName;
@@ -89,6 +93,7 @@ class OrderEntity {
         this.total = total;
         this.status = OrderStatus.PENDING;
         this.createdAt = createdAt;
+        this.idempotencyKey = idempotencyKey;
     }
 
     void addItem(OrderItemEntity item) {
