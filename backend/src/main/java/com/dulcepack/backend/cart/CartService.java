@@ -60,8 +60,27 @@ public class CartService {
     }
 
     @Transactional
+    public CartEntity requireCheckoutCart(String rawToken) {
+        if (!StringUtils.hasText(rawToken)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "CART_NOT_FOUND", "Cart was not found");
+        }
+        CartEntity cart = carts.findByTokenHashForUpdate(tokenService.hash(rawToken))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
+                        "CART_NOT_FOUND", "Cart was not found"));
+        if (!cart.getExpiresAt().isAfter(clock.instant())) {
+            carts.delete(cart);
+            throw new ApiException(HttpStatus.NOT_FOUND, "CART_NOT_FOUND", "Cart was not found");
+        }
+        return cart;
+    }
+
+    @Transactional
     public void consumeAfterOrder(String rawToken) {
-        findCart(rawToken).ifPresent(carts::delete);
+        findCart(rawToken).ifPresent(cart -> {
+            cart.getItems().clear();
+            cart.clearCoupon();
+            cart.touch(clock.instant());
+        });
     }
 
     @Transactional

@@ -157,8 +157,6 @@
         customerName: details.customerName,
         email: user?.email ?? '',
         deliveryAddress: details.deliveryAddress,
-        couponCode: summary.couponCode,
-        items: cart.map(item => ({ productSlug: item.product.id, quantity: item.quantity })),
       }, key);
       orderCode = result.code;
       lastOrder = await fetchOrder(result.code);

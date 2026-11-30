@@ -22,12 +22,12 @@
 
   function addSelected() {
     addToCart(product, quantity);
-    notice = `${quantity} ${product.name} agregados al carrito de demostración.`;
+     notice = `${quantity} ${product.name} agregados al carrito.`;
   }
 
   function addRelated(item: Product) {
     addToCart(item);
-    notice = `${item.name} agregado al carrito de demostración.`;
+     notice = `${item.name} agregado al carrito.`;
   }
 </script>
 

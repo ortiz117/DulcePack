@@ -3,20 +3,23 @@
   import { fetchOrderReport } from '../lib/api/orders';
   import type { OrderReport } from '../lib/api/orders';
   import { logout as logoutRequest, currentUser } from '../lib/api/auth';
+  import { fetchAdminProducts } from '../lib/api/admin';
 
   let { navigate }: { navigate: (path: string) => void } = $props();
   let menuOpen = $state(false);
   let notice = $state('');
   let report = $state<OrderReport | null>(null);
   let adminName = $state('Admin');
+  let activeProductsCount = $state(0);
   $effect(() => {
     fetchOrderReport().then(value => report = value).catch(error => notice = error.message);
-    currentUser().then(value => adminName = value.displayName.split(/\s+/)[0]).catch(() => {});
+    currentUser().then(value => adminName = value.displayName.split(/\\s+/)[0]).catch(() => {});
+     fetchAdminProducts().then(value => activeProductsCount = value.length).catch(() => {});
   });
   let adminMetrics = $derived([
     { label: 'Ventas del mes', value: `$${(report?.grossRevenue ?? 0).toLocaleString('es-MX')}`, helper: `${report?.totalOrders ?? 0} pedidos`, tone: 'purple' },
     { label: 'Pedidos', value: String(report?.totalOrders ?? 0), helper: `Ticket $${(report?.averageTicket ?? 0).toFixed(2)}`, tone: 'pink' },
-    { label: 'Productos activos', value: '—', helper: 'Catálogo real', tone: 'yellow' },
+    { label: 'Productos activos', value: String(activeProductsCount), helper: 'Catálogo real', tone: 'yellow' },
   ]);
   let weeklySales = $derived(Object.entries(report?.ordersByStatus ?? {}).map(([status, count], index) => ({
     day: String(index + 1), label: status, value: Number(count),
@@ -36,8 +39,11 @@
   }
 
   async function logout() {
-    sessionStorage.removeItem('dulcepack-admin-session');
-    await logoutRequest().catch(() => {});
+    try {
+      await logoutRequest();
+    } finally {
+      sessionStorage.removeItem('dulcepack-admin-session');
+    }
     navigate('/admin');
   }
 </script>

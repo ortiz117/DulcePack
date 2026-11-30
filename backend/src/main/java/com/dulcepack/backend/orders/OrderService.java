@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 
@@ -13,7 +14,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.dulcepack.backend.cart.CartProperties;
 import com.dulcepack.backend.cart.CartService;
@@ -36,11 +39,12 @@ class OrderService {
     private final CartItemRepository cartItems;
     private final TokenService tokens;
     private final CartProperties cartProperties;
+    private final TransactionTemplate transactions;
     private final Clock clock = Clock.systemUTC();
 
     OrderService(OrderRepository orderRepository, ProductRepository products, PromotionRepository promotions,
             CartService cartService, CartItemRepository cartItems, TokenService tokens,
-            CartProperties cartProperties) {
+            CartProperties cartProperties, PlatformTransactionManager transactionManager) {
         this.orderRepository = orderRepository;
         this.products = products;
         this.promotions = promotions;
@@ -48,68 +52,98 @@ class OrderService {
         this.cartItems = cartItems;
         this.tokens = tokens;
         this.cartProperties = cartProperties;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
-    @Transactional
     OrderResponse create(CreateOrderRequest request, String ownerSubject, String rawCartToken,
             String idempotencyKey) {
         if (ownerSubject == null || ownerSubject.length() > 254) {
             throw new BadRequestException("INVALID_AUTHENTICATED_SUBJECT", "Invalid authenticated subject");
         }
-        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-            var existing = orderRepository.findByIdempotencyKey(idempotencyKey);
-            if (existing.isPresent()) {
-                if (!existing.get().getOwnerSubject().equals(ownerSubject)) {
-                    throw new ConflictException("IDEMPOTENCY_KEY_IN_USE", "Idempotency key belongs to another customer");
-                }
-                return OrderResponse.from(existing.get());
-            }
+        if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 100) {
+            throw new BadRequestException("INVALID_IDEMPOTENCY_KEY",
+                    "Idempotency-Key is required and must not exceed 100 characters");
+        }
+        String requestFingerprint = fingerprint(ownerSubject, rawCartToken, request);
+        var existing = orderRepository.findByOwnerSubjectAndIdempotencyKey(ownerSubject, idempotencyKey);
+        if (existing.isPresent()) {
+            return resolveExisting(existing.get(), requestFingerprint);
+        }
+        try {
+            return transactions.execute(status -> createInTransaction(request, ownerSubject, rawCartToken,
+                    idempotencyKey, requestFingerprint));
+        } catch (DataIntegrityViolationException exception) {
+            var concurrent = orderRepository.findByOwnerSubjectAndIdempotencyKey(ownerSubject, idempotencyKey)
+                    .orElseThrow(() -> exception);
+            return resolveExisting(concurrent, requestFingerprint);
+        }
+    }
+
+    private OrderResponse createInTransaction(CreateOrderRequest request, String ownerSubject, String rawCartToken,
+            String idempotencyKey, String requestFingerprint) {
+        var checkoutCart = cartService.requireCheckoutCart(rawCartToken);
+        var existing = orderRepository.findByOwnerSubjectAndIdempotencyKey(ownerSubject, idempotencyKey);
+        if (existing.isPresent()) {
+            return resolveExisting(existing.get(), requestFingerprint);
         }
 
         Instant now = clock.instant();
         String tokenHash = rawCartToken == null || rawCartToken.isBlank() ? null : tokens.hash(rawCartToken);
-        String couponCode = request.couponCode() == null || request.couponCode().isBlank()
-                ? cartService.couponCodeFor(rawCartToken)
-                : request.couponCode();
+        String couponCode = checkoutCart.getCouponCode();
         BigDecimal discount = discountFor(couponCode);
         BigDecimal shipping = cartProperties.shippingFee().setScale(2, RoundingMode.HALF_UP);
 
         List<OrderItemEntity> resolved = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO.setScale(2);
-        for (var item : request.items()) {
-            var product = products.findBySlugForUpdate(item.productSlug().trim().toLowerCase())
+        var checkoutItems = cartItems.findByCartId(checkoutCart.getId()).stream()
+                .sorted(Comparator.comparing(item -> item.getProduct().getSlug()))
+                .toList();
+        if (checkoutItems.isEmpty()) {
+            throw new BadRequestException("EMPTY_CART", "Cart must contain at least one product");
+        }
+        for (var item : checkoutItems) {
+            var product = products.findBySlugForUpdate(item.getProduct().getSlug())
                     .orElseThrow(() -> new NotFoundException("PRODUCT_NOT_FOUND", "Product was not found"));
             var inventory = product.getInventory();
             int reserved = cartItems.reservedQuantityActive(product.getSlug(), now,
                     now.minus(Duration.ofMinutes(cartProperties.reservationMinutes())), tokenHash);
             int available = inventory.getAvailable() - reserved;
-            if (item.quantity() > available) {
+            if (item.getQuantity() > available) {
                 throw new ConflictException("INSUFFICIENT_STOCK", "Requested quantity exceeds available stock");
             }
-            inventory.setAvailable(inventory.getAvailable() - item.quantity(), now);
-            resolved.add(new OrderItemEntity(product.getSlug(), product.getName(), item.quantity(),
+            inventory.setAvailable(inventory.getAvailable() - item.getQuantity(), now);
+            resolved.add(new OrderItemEntity(product.getSlug(), product.getName(), item.getQuantity(),
                     money(product.getPrice())));
-            subtotal = subtotal.add(money(product.getPrice()).multiply(BigDecimal.valueOf(item.quantity())));
+            subtotal = subtotal.add(money(product.getPrice()).multiply(BigDecimal.valueOf(item.getQuantity())));
         }
         BigDecimal total = subtotal.add(shipping).subtract(discount).max(BigDecimal.ZERO.setScale(2));
 
         var order = new OrderEntity(ownerSubject, request.customerName().trim(),
                 request.email().trim().toLowerCase(), request.deliveryAddress().trim(),
                 subtotal, shipping, discount, total, now,
-                idempotencyKey == null || idempotencyKey.isBlank() ? null : idempotencyKey);
+                idempotencyKey, requestFingerprint);
         resolved.forEach(order::addItem);
-        OrderEntity saved;
-        try {
-            saved = orderRepository.saveAndFlush(order);
-        } catch (DataIntegrityViolationException exception) {
-            if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                throw exception;
-            }
-            saved = orderRepository.findByIdempotencyKey(idempotencyKey)
-                    .orElseThrow(() -> exception);
-        }
+        OrderEntity saved = orderRepository.saveAndFlush(order);
         cartService.consumeAfterOrder(rawCartToken);
         return OrderResponse.from(saved);
+    }
+
+    private OrderResponse resolveExisting(OrderEntity existing, String requestFingerprint) {
+        if (!requestFingerprint.equals(existing.getRequestFingerprint())) {
+            throw new ConflictException("IDEMPOTENCY_KEY_REUSED",
+                    "Idempotency key was already used with different order data");
+        }
+        return OrderResponse.from(existing);
+    }
+
+    private String fingerprint(String ownerSubject, String rawCartToken, CreateOrderRequest request) {
+        String canonical = String.join("\n",
+                ownerSubject,
+                rawCartToken == null ? "" : rawCartToken,
+                request.customerName().trim(),
+                request.email().trim().toLowerCase(),
+                request.deliveryAddress().trim());
+        return tokens.hash(canonical);
     }
 
     @Transactional(readOnly = true)
@@ -136,9 +170,21 @@ class OrderService {
 
     @Transactional
     OrderResponse updateStatus(String code, OrderStatus nextStatus) {
-        var order = orderRepository.findById(parseId(code))
+        var order = orderRepository.findByIdForUpdate(parseId(code))
                 .orElseThrow(() -> new NotFoundException("ORDER_NOT_FOUND", "Order was not found"));
         order.changeStatus(nextStatus);
+        if (nextStatus == OrderStatus.CANCELLED) {
+            Instant now = clock.instant();
+            order.getItems().stream()
+                    .sorted(Comparator.comparing(OrderItemEntity::getProductId))
+                    .forEach(item -> {
+                        var product = products.findBySlugForUpdate(item.getProductId())
+                                .orElseThrow(() -> new NotFoundException(
+                                        "PRODUCT_NOT_FOUND", "Product was not found"));
+                        var inventory = product.getInventory();
+                        inventory.setAvailable(inventory.getAvailable() + item.getQuantity(), now);
+                    });
+        }
         return OrderResponse.from(order);
     }
 

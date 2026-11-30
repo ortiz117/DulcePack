@@ -1,6 +1,7 @@
 <script lang="ts">
   import Header from '../components/Header.svelte';
   import type { Order } from '../lib/api/orders';
+  import { fetchOrder } from '../lib/api/orders';
   let { navigate, cartCount, lastOrder, orderCode }: {
     navigate: (path: string) => void;
     cartCount: number;
@@ -8,8 +9,13 @@
     orderCode: string;
   } = $props();
   let notice = $state('');
-  let code = $derived(lastOrder?.code ?? orderCode ?? 'DP-1048');
-  let status = $derived(lastOrder?.status ?? 'PENDING');
+  let code = $derived(lastOrder?.code ?? orderCode);
+  let status = $derived(lastOrder?.status);
+  $effect(() => {
+    if (!lastOrder && orderCode) {
+      fetchOrder(orderCode).then(value => lastOrder = value).catch(() => {});
+    }
+  });
 </script>
 
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -19,7 +25,11 @@
     <div class="check" aria-hidden="true">✓</div>
     <h1><span class="desktop-title">¡Pedido confirmado!</span><span class="mobile-title">¡Pedido listo!</span></h1>
     <p><span class="desktop-title">Tu pedido {code} está en preparación. Recibirás actualizaciones por correo.</span><span class="mobile-title">Recibirás actualizaciones de tu pedido {code}.</span></p>
-    <strong class="estimate">Entrega estimada: 10–12 de noviembre</strong>
+    {#if lastOrder}
+      <strong class="estimate">Entrega estimada: {new Date(lastOrder.createdAt).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}</strong>
+    {:else}
+      <strong class="estimate">Calculando entrega estimada...</strong>
+    {/if}
     <button type="button" onclick={() => navigate('/')}>Volver al inicio</button>
   </section>
 </main>

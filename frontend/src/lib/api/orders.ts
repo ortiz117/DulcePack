@@ -41,8 +41,6 @@ export interface CreateOrderPayload {
   customerName: string;
   email: string;
   deliveryAddress: string;
-  couponCode: string | null;
-  items: { productSlug: string; quantity: number }[];
 }
 
 export function createOrder(payload: CreateOrderPayload, idempotencyKey: string): Promise<Order> {

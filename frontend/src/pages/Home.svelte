@@ -42,11 +42,11 @@
   }
   let notice = $state('');
   function showPending(view: string) {
-    notice = `${view}: disponible en una próxima vista. Esta demostración solo incluye Inicio.`;
+     notice = `${view}: disponible en una próxima vista.`;
   }
   function addDemoProduct(product: Product) {
     addToCart(product);
-    notice = `Simulación: ${product.name} agregado. Productos en el contador: ${cartCount}. No se ha realizado ninguna compra.`;
+     notice = `${product.name} agregado al carrito.`;
   }
 </script>
 
