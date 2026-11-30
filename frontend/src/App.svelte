@@ -9,9 +9,11 @@
   import Register from './pages/Register.svelte';
   import AdminLogin from './pages/AdminLogin.svelte';
   import AdminDashboard from './pages/AdminDashboard.svelte';
+  import AdminOrders from './pages/AdminOrders.svelte';
+  import AdminUsers from './pages/AdminUsers.svelte';
   import type { CartItem, Product } from './types/product';
 
-  const initialPath = window.location.pathname === '/admin/dashboard' && sessionStorage.getItem('dulcepack-admin-session') !== 'active'
+  const initialPath = window.location.pathname.startsWith('/admin/') && sessionStorage.getItem('dulcepack-admin-session') !== 'active'
     ? '/admin'
     : window.location.pathname;
   if (initialPath !== window.location.pathname) history.replaceState({}, '', initialPath);
@@ -55,7 +57,7 @@
   }
 
   function navigate(nextPath: string) {
-    const allowedPath = nextPath === '/admin/dashboard' && sessionStorage.getItem('dulcepack-admin-session') !== 'active'
+    const allowedPath = nextPath.startsWith('/admin/') && sessionStorage.getItem('dulcepack-admin-session') !== 'active'
       ? '/admin'
       : nextPath;
     history.pushState({}, '', allowedPath);
@@ -65,7 +67,7 @@
 
   window.addEventListener('popstate', () => {
     const nextPath = window.location.pathname;
-    if (nextPath === '/admin/dashboard' && sessionStorage.getItem('dulcepack-admin-session') !== 'active') {
+    if (nextPath.startsWith('/admin/') && sessionStorage.getItem('dulcepack-admin-session') !== 'active') {
       history.replaceState({}, '', '/admin');
       path = '/admin';
       return;
@@ -74,7 +76,11 @@
   });
 </script>
 
-{#if path === '/admin/dashboard'}
+{#if path === '/admin/pedidos'}
+  <AdminOrders {navigate} />
+{:else if path === '/admin/usuarios'}
+  <AdminUsers {navigate} />
+{:else if path === '/admin/dashboard'}
   <AdminDashboard {navigate} />
 {:else if path === '/admin'}
   <AdminLogin {navigate} />

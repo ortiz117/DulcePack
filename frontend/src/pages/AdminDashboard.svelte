@@ -7,6 +7,11 @@
   const maxSale = Math.max(...weeklySales.map(sale => sale.value));
 
   function announce(section: string) {
+    if (section === 'Pedidos' || section === 'Usuarios') {
+      menuOpen = false;
+      navigate(section === 'Pedidos' ? '/admin/pedidos' : '/admin/usuarios');
+      return;
+    }
     notice = `${section} estará disponible en su módulo asignado.`;
     menuOpen = false;
   }
