@@ -1,9 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-async function enableAdminSession(page: import('@playwright/test').Page) {
-  await page.addInitScript(() => sessionStorage.setItem('dulcepack-admin-session', 'active'));
-}
+import { enableAdminSession } from './helpers/api';
 
 test('pedidos muestra el listado mock fiel', async ({ page }) => {
   await enableAdminSession(page);

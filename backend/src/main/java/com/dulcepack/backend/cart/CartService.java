@@ -55,6 +55,15 @@ public class CartService {
         return findCart(rawToken).map(this::toResponse).orElseGet(this::emptyCart);
     }
 
+    public String couponCodeFor(String rawToken) {
+        return findCart(rawToken).map(com.dulcepack.backend.cart.domain.CartEntity::getCouponCode).orElse(null);
+    }
+
+    @Transactional
+    public void consumeAfterOrder(String rawToken) {
+        findCart(rawToken).ifPresent(carts::delete);
+    }
+
     @Transactional
     public CartResult addItem(String rawToken, String slug, int quantity) {
         ResolvedCart resolved = resolveOrCreate(rawToken);

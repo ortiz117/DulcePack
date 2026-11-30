@@ -3,10 +3,15 @@
   import Header from '../components/Header.svelte';
   import Footer from '../components/Footer.svelte';
   import ProductCard from '../components/ProductCard.svelte';
-  import { catalogProducts } from '../data/home';
+  import { searchProducts } from '../lib/api/catalog';
   import type { Product } from '../types/product';
 
   let { navigate, cartCount, addToCart }: { navigate: (path: string) => void; cartCount: number; addToCart: (product: Product, quantity?: number) => void } = $props();
+  let catalogProducts = $state<Product[]>([]);
+  let loadError = $state('');
+  $effect(() => {
+    searchProducts().then(value => catalogProducts = value).catch(error => loadError = error.message);
+  });
   let notice = $state('');
   let kinds = $state<string[]>([]);
   let flavors = $state<string[]>([]);

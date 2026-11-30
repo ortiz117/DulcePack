@@ -1,7 +1,15 @@
 <script lang="ts">
   import Header from '../components/Header.svelte';
-  let { navigate, cartCount }: { navigate: (path: string) => void; cartCount: number } = $props();
+  import type { Order } from '../lib/api/orders';
+  let { navigate, cartCount, lastOrder, orderCode }: {
+    navigate: (path: string) => void;
+    cartCount: number;
+    lastOrder: Order | null;
+    orderCode: string;
+  } = $props();
   let notice = $state('');
+  let code = $derived(lastOrder?.code ?? orderCode ?? 'DP-1048');
+  let status = $derived(lastOrder?.status ?? 'PENDING');
 </script>
 
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -10,7 +18,7 @@
   <section class="confirmation">
     <div class="check" aria-hidden="true">✓</div>
     <h1><span class="desktop-title">¡Pedido confirmado!</span><span class="mobile-title">¡Pedido listo!</span></h1>
-    <p><span class="desktop-title">Tu pedido DP-1048 está en preparación. Recibirás actualizaciones por correo.</span><span class="mobile-title">Recibirás actualizaciones de tu pedido DP-1048.</span></p>
+    <p><span class="desktop-title">Tu pedido {code} está en preparación. Recibirás actualizaciones por correo.</span><span class="mobile-title">Recibirás actualizaciones de tu pedido {code}.</span></p>
     <strong class="estimate">Entrega estimada: 10–12 de noviembre</strong>
     <button type="button" onclick={() => navigate('/')}>Volver al inicio</button>
   </section>

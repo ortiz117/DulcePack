@@ -2,11 +2,19 @@
   import Header from '../components/Header.svelte';
   import Footer from '../components/Footer.svelte';
   import ProductCard from '../components/ProductCard.svelte';
-  import { catalogProducts } from '../data/home';
+  import { fetchProduct, searchProducts } from '../lib/api/catalog';
   import type { Product } from '../types/product';
 
   let { productId, navigate, cartCount, addToCart }: { productId: string; navigate: (path: string) => void; cartCount: number; addToCart: (product: Product, quantity?: number) => void } = $props();
-  let product = $derived(catalogProducts.find(item => item.id === productId) ?? catalogProducts[0]);
+  let catalogProducts = $state<Product[]>([]);
+  let loadedProduct = $state<Product | null>(null);
+  let loadError = $state('');
+  $effect(() => {
+    fetchProduct(productId).then(value => loadedProduct = value).catch(error => loadError = error.message);
+    searchProducts().then(value => catalogProducts = value).catch(() => {});
+  });
+  const loadingProduct: Product = { id: '', name: 'Cargando…', shortName: '', description: '', price: 0, currency: 'MXN', category: 'dulces', image: '' };
+  let product = $derived(loadedProduct ?? catalogProducts.find(item => item.id === productId) ?? loadingProduct);
   let quantity = $state(1);
 
   let notice = $state('');

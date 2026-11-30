@@ -1,9 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-async function enableAdminSession(page: import('@playwright/test').Page) {
-  await page.addInitScript(() => sessionStorage.setItem('dulcepack-admin-session', 'active'));
-}
+import { enableAdminSession } from './helpers/api';
 
 test('un id de producto desconocido reemplaza la ruta y atrás no vuelve a atraparse en ella', async ({ page }) => {
   await enableAdminSession(page);
@@ -23,8 +21,8 @@ test('un id de producto desconocido reemplaza la ruta y atrás no vuelve a atrap
 
 for (const malformedPath of [
   '/admin/productos//editar',
-  '/admin/productos/fiesta-dulce/editar/',
-  '/admin/productos/fiesta-dulce/editar/extra',
+  '/admin/productos/fiesta/editar/',
+  '/admin/productos/fiesta/editar/extra',
 ]) {
   test(`la ruta malformada ${malformedPath} se reemplaza por el listado`, async ({ page }) => {
     await enableAdminSession(page);
@@ -36,7 +34,7 @@ for (const malformedPath of [
 }
 
 test('editar producto exige una sesión administrativa activa', async ({ page }) => {
-  await page.goto('/admin/productos/fiesta-dulce/editar');
+  await page.goto('/admin/productos/fiesta/editar');
 
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
@@ -47,32 +45,32 @@ test('editar otra fila precarga los datos del producto seleccionado', async ({ p
   await page.goto('/admin/productos');
   await page.getByRole('button', { name: 'Editar Box Picosita' }).click();
 
-  await expect(page).toHaveURL(/\/admin\/productos\/box-picosita\/editar$/);
+  await expect(page).toHaveURL(/\/admin\/productos\/picosita\/editar$/);
   await expect(page.getByLabel('Nombre')).toHaveValue('Box Picosita');
-  await expect(page.getByLabel('Descripción')).toHaveValue('Selección demostrativa de Box Picosita');
+  await expect(page.getByLabel('Descripción')).toHaveValue('Chamoy, tamarindo y chile.');
   await expect(page.getByLabel('Precio')).toHaveValue('159');
   await expect(page.getByLabel('Stock')).toHaveValue('7');
   await expect(page.getByLabel('Categoría')).toHaveValue('Paquetes');
-  await expect(page.getByLabel('Etiquetas')).toHaveValue('Demo, Paquetes');
+  await expect(page.getByLabel('Etiquetas')).toHaveValue('');
 });
 
 test('cambiar entre categorías de edición selecciona la categoría de cada producto sin estado residual', async ({ page }) => {
   await enableAdminSession(page);
-  await page.goto('/admin/productos/mix-gomitas/editar');
+  await page.goto('/admin/productos/gomitas/editar');
 
   const category = page.getByLabel('Categoría');
   await expect(category).toHaveValue('Dulces');
   await category.selectOption('Paquetes');
 
   await page.evaluate(() => {
-    history.pushState({}, '', '/admin/productos/noche-pelis/editar');
+    history.pushState({}, '', '/admin/productos/pelis/editar');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
   await expect(page.getByLabel('Nombre')).toHaveValue('Noche de Pelis');
   await expect(page.getByLabel('Categoría')).toHaveValue('Botanas');
 
   await page.evaluate(() => {
-    history.pushState({}, '', '/admin/productos/mix-gomitas/editar');
+    history.pushState({}, '', '/admin/productos/gomitas/editar');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
   await expect(page.getByLabel('Nombre')).toHaveValue('Mix Gomitas');
@@ -81,7 +79,7 @@ test('cambiar entre categorías de edición selecciona la categoría de cada pro
 
 test('editar valida y confirma el guardado demostrativo sin conservar estados obsoletos', async ({ page }) => {
   await enableAdminSession(page);
-  await page.goto('/admin/productos/fiesta-dulce/editar');
+  await page.goto('/admin/productos/fiesta/editar');
 
   const price = page.getByLabel('Precio');
   const saveStatus = page.getByRole('status');
@@ -108,7 +106,7 @@ test('editar valida y confirma el guardado demostrativo sin conservar estados ob
 
 test('cambiar entre ids de edición reinicia los estados transitorios de la instancia', async ({ page }) => {
   await enableAdminSession(page);
-  await page.goto('/admin/productos/fiesta-dulce/editar');
+  await page.goto('/admin/productos/fiesta/editar');
 
   await page.locator('input[type="file"]').setInputFiles({
     name: 'fiesta.png',
@@ -122,7 +120,7 @@ test('cambiar entre ids de edición reinicia los estados transitorios de la inst
   await expect(page.locator('.upload-zone')).toHaveClass(/is-dragging/);
 
   await page.evaluate(() => {
-    history.pushState({}, '', '/admin/productos/box-picosita/editar');
+    history.pushState({}, '', '/admin/productos/picosita/editar');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
 
@@ -139,7 +137,7 @@ test('cambiar entre ids de edición reinicia los estados transitorios de la inst
   await expect(page.getByRole('alert')).toHaveText('Selecciona un archivo de imagen válido.');
 
   await page.evaluate(() => {
-    history.pushState({}, '', '/admin/productos/fiesta-dulce/editar');
+    history.pushState({}, '', '/admin/productos/fiesta/editar');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
 
@@ -151,14 +149,14 @@ test('editar producto es responsive y cumple WCAG AA', async ({ page }) => {
   await enableAdminSession(page);
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/admin/productos/fiesta-dulce/editar');
+    await page.goto('/admin/productos/fiesta/editar');
     await page.evaluate(() => document.fonts.ready);
     const dimensions = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, viewport: window.innerWidth }));
     expect(dimensions.content, `editar producto desborda a ${width}px`).toBeLessThanOrEqual(dimensions.viewport);
   }
 
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/admin/productos/fiesta-dulce/editar');
+  await page.goto('/admin/productos/fiesta/editar');
   const scan = async () => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect((await scan()).violations).toEqual([]);
 

@@ -1,9 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-async function enableAdminSession(page: import('@playwright/test').Page) {
-  await page.addInitScript(() => sessionStorage.setItem('dulcepack-admin-session', 'active'));
-}
+import { enableAdminSession } from './helpers/api';
 
 test('nuevo producto exige una sesión administrativa activa', async ({ page }) => {
   await page.goto('/admin/productos/nuevo');
