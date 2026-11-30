@@ -29,7 +29,7 @@
         description: product.description,
         price: product.price,
         stock: product.stock,
-        category: product.category,
+        category: product.category.charAt(0).toUpperCase() + product.category.slice(1),
         tags: product.tags.join(', '),
       }
     : {

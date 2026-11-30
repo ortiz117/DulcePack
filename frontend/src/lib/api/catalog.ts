@@ -2,7 +2,9 @@ import type { Category, CategoryId, Product } from '../../types/product';
 import productImage from '../../assets/fiesta-mix.webp';
 
 export const API_BASE_URL: string =
-  (globalThis as { __DULCEPACK_API__?: string }).__DULCEPACK_API__ ?? 'http://localhost:8080';
+  (import.meta.env?.VITE_API_BASE_URL as string | undefined)
+  ?? (globalThis as { __DULCEPACK_API__?: string }).__DULCEPACK_API__
+  ?? 'http://localhost:8080';
 
 export interface CatalogProductResponse {
   id: string;

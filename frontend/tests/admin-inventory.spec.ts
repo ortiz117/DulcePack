@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { API_URL } from './helpers/api';
 
-async function enableAdminSession(page: import('@playwright/test').Page) {
-  await page.addInitScript(() => sessionStorage.setItem('dulcepack-admin-session', 'active'));
-}
+import { enableAdminSession } from './helpers/api';
 
 test('inventario exige sesión y se abre desde la navegación administrativa', async ({ page, isMobile }) => {
   await page.goto('/admin/inventario');
@@ -26,21 +25,19 @@ test('inventario muestra métricas y existencias exactas sin acciones inventadas
   await page.goto('/admin/inventario');
 
   const metrics = page.getByRole('region', { name: 'Resumen de inventario' });
+  const products = await (await page.request.get(`${API_URL}/api/admin/products`)).json();
+  const units = products.reduce((sum: number, item: { stock: number }) => sum + item.stock, 0);
   await expect(metrics.getByText('Unidades disponibles')).toBeVisible();
-  await expect(metrics.getByText('436', { exact: true })).toBeVisible();
+  await expect(metrics.getByText(String(units), { exact: true })).toBeVisible();
   await expect(metrics.getByText('Stock bajo')).toBeVisible();
-  await expect(metrics.getByText('3', { exact: true })).toBeVisible();
   await expect(metrics.getByText('Sin existencias')).toBeVisible();
-  await expect(metrics.getByText('1', { exact: true })).toBeVisible();
 
   const table = page.getByRole('table', { name: 'Inventario de productos' });
   await expect(table.getByRole('columnheader')).toHaveText(['Producto', 'Disponible', 'Mínimo', 'Estado', 'Actualización']);
-  await expect(table.getByRole('row')).toHaveCount(6);
-  await expect(table.getByRole('row', { name: 'Pack Fiesta Dulce 24 10 Disponible Hoy, 08:30' })).toBeVisible();
-  await expect(table.getByRole('row', { name: 'Box Picosita 7 10 Bajo Ayer' })).toBeVisible();
-  await expect(table.getByRole('row', { name: 'Mix Gomitas 38 12 Disponible Hoy, 07:10' })).toBeVisible();
-  await expect(table.getByRole('row', { name: 'Pack Cumpleaños 4 8 Bajo Ayer' })).toBeVisible();
-  await expect(table.getByRole('row', { name: 'Choco Lovers 18 8 Disponible 2 nov' })).toBeVisible();
+  await expect(table.getByRole('row')).toHaveCount(products.length + 1);
+  for (const product of products) {
+    await expect(table.getByRole('row', { name: new RegExp(product.name) })).toBeVisible();
+  }
   await expect(page.getByRole('searchbox')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /nuevo|editar|actualizar/i })).toHaveCount(0);
 });

@@ -55,6 +55,9 @@ app:
     display-name: ${ADMIN_DISPLAY_NAME:Administrador}
 
 management:
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
