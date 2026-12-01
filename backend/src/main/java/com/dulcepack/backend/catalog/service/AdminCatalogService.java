@@ -330,7 +330,7 @@ public class AdminCatalogService {
     }
 
     private List<String> parseTags(String tags) {
-        if (!StringUtils.hasText(tags)) {
+        if (!StringUtils.hasText(tags) || "[]".equals(tags)) {
             return List.of();
         }
         return Arrays.stream(tags.split(",")).map(String::trim).filter(StringUtils::hasText).toList();

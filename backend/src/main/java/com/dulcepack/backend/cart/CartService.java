@@ -55,6 +55,34 @@ public class CartService {
         return findCart(rawToken).map(this::toResponse).orElseGet(this::emptyCart);
     }
 
+    public String couponCodeFor(String rawToken) {
+        return findCart(rawToken).map(com.dulcepack.backend.cart.domain.CartEntity::getCouponCode).orElse(null);
+    }
+
+    @Transactional
+    public CartEntity requireCheckoutCart(String rawToken) {
+        if (!StringUtils.hasText(rawToken)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "CART_NOT_FOUND", "Cart was not found");
+        }
+        CartEntity cart = carts.findByTokenHashForUpdate(tokenService.hash(rawToken))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
+                        "CART_NOT_FOUND", "Cart was not found"));
+        if (!cart.getExpiresAt().isAfter(clock.instant())) {
+            carts.delete(cart);
+            throw new ApiException(HttpStatus.NOT_FOUND, "CART_NOT_FOUND", "Cart was not found");
+        }
+        return cart;
+    }
+
+    @Transactional
+    public void consumeAfterOrder(String rawToken) {
+        findCart(rawToken).ifPresent(cart -> {
+            cart.getItems().clear();
+            cart.clearCoupon();
+            cart.touch(clock.instant());
+        });
+    }
+
     @Transactional
     public CartResult addItem(String rawToken, String slug, int quantity) {
         ResolvedCart resolved = resolveOrCreate(rawToken);

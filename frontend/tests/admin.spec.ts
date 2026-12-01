@@ -1,12 +1,8 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { ADMIN_EMAIL as adminEmail, ADMIN_PASSWORD as adminPassword, API_URL } from './helpers/api';
 
-const adminEmail = 'admin@dulcepack.mx';
-const adminPassword = 'DulcePack2026';
-
-async function enableAdminSession(page: import('@playwright/test').Page) {
-  await page.addInitScript(() => sessionStorage.setItem('dulcepack-admin-session', 'active'));
-}
+import { enableAdminSession } from './helpers/api';
 
 test('el dashboard redirige al login cuando no existe una sesión administrativa', async ({ page }) => {
   await page.goto('/admin/dashboard');
@@ -14,14 +10,22 @@ test('el dashboard redirige al login cuando no existe una sesión administrativa
   await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
 });
 
-test('el acceso administrativo valida credenciales mock y abre el dashboard', async ({ page }) => {
+test('una marca local falsificada no concede acceso administrativo', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('dulcepack-admin-session', 'active'));
+  await page.goto('/admin/dashboard');
+
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
+});
+
+test('el acceso administrativo valida credenciales reales y abre el dashboard', async ({ page }) => {
   await page.goto('/admin');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
   await page.getByLabel('Correo').fill('otro@dulcepack.mx');
   await page.getByLabel('Contraseña').fill('incorrecta');
   await page.getByRole('button', { name: 'Entrar al panel' }).click();
-  await expect(page.getByRole('alert')).toContainText('Credenciales incorrectas');
+  await expect(page.getByRole('alert')).toBeVisible();
   await expect(page).toHaveURL(/\/admin$/);
 
   await page.getByLabel('Correo').fill(adminEmail);
@@ -30,9 +34,9 @@ test('el acceso administrativo valida credenciales mock y abre el dashboard', as
 
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible();
-  await expect(page.getByText('$24,580')).toBeVisible();
-  await expect(page.getByText('128', { exact: true })).toBeVisible();
-  await expect(page.getByText('36', { exact: true })).toBeVisible();
+  const report = await (await page.request.get(`${API_URL}/api/admin/reports/orders/summary`)).json();
+  await expect(page.getByText(`$${Number(report.grossRevenue).toLocaleString('es-MX')}`, { exact: true })).toBeVisible();
+  await expect(page.getByText(String(report.totalOrders), { exact: true }).first()).toBeVisible();
 });
 
 test('volver tras pulsar Resumen en el dashboard regresa a la ruta anterior', async ({ page, isMobile }) => {
@@ -79,6 +83,9 @@ test('el dashboard navega a todos los módulos administrativos reales', async ({
   if (isMobile) await page.getByRole('button', { name: 'Abrir menú administrativo' }).click();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(/\/admin$/);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dulcepack-admin-session'))).toBeNull();
+  const me = await page.request.get(`${API_URL}/api/users/me`);
+  expect(me.status()).toBe(401);
 });
 
 test('la navegación administrativa móvil se abre y cierra', async ({ page, isMobile }) => {

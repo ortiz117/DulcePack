@@ -15,8 +15,15 @@
   import AdminOrders from './pages/AdminOrders.svelte';
   import AdminUsers from './pages/AdminUsers.svelte';
   import type { CartItem, Product } from './types/product';
+  import type { CartSummary } from './lib/api/cart';
+  import { fetchCart, addCartItem, updateCartItem, removeCartItem, applyCoupon, clearCoupon } from './lib/api/cart';
+  import { login as loginRequest, register as registerRequest, logout as logoutRequest, currentUser } from './lib/api/auth';
+  import type { SessionUser } from './lib/api/auth';
+  import { createOrder, fetchOrder } from './lib/api/orders';
+  import type { Order } from './lib/api/orders';
 
   type NavigationOptions = { replace?: boolean };
+  type CheckoutDetails = { customerName: string; deliveryAddress: string };
 
   const adminProductEditPath = /^\/admin\/productos\/([^/]+)\/editar$/;
   const isProtectedAdminPath = (value: string) => value.startsWith('/admin/');
@@ -40,49 +47,139 @@
   let path = $state(initialPath);
   let editProductId = $derived(path.match(adminProductEditPath)?.[1] ?? '');
   let cart = $state<CartItem[]>([]);
+  let summary = $state<CartSummary>({
+    items: [], itemCount: 0, subtotal: 0, shipping: 0, discount: 0, total: 0, couponCode: null,
+  });
   let coupon = $state('DULCE50');
-  let cartCount = $derived(cart.reduce((total, item) => total + item.quantity, 0));
-  let subtotal = $derived(cart.reduce((total, item) => total + item.product.price * item.quantity, 0));
-  let shipping = $derived(cart.length ? 79 : 0);
-  let discount = $derived(coupon.trim().toUpperCase() === 'DULCE50' && cart.length ? 50 : 0);
-  let orderTotal = $derived(Math.max(0, subtotal + shipping - discount));
+  let cartCount = $derived(summary.itemCount);
+  let subtotal = $derived(summary.subtotal);
+  let shipping = $derived(summary.shipping);
+  let discount = $derived(summary.discount);
+  let orderTotal = $derived(summary.total);
+  let loading = $state(true);
+  let notice = $state('');
+  let user = $state<SessionUser | null>(null);
+  let orderCode = $state('');
+  let lastOrder = $state<Order | null>(null);
 
-  function addToCart(product: Product, quantity = 1) {
-    const existing = cart.find(item => item.product.id === product.id);
-    cart = existing
-      ? cart.map(item => item.product.id === product.id ? { ...item, quantity: item.quantity + quantity } : item)
-      : [...cart, { product, quantity }];
+  function applySummary(value: CartSummary) {
+    summary = value;
+    cart = value.items.map(item => ({
+      product: {
+        id: item.productSlug,
+        name: item.name,
+        shortName: item.name,
+        description: '',
+        price: item.unitPrice,
+        currency: 'MXN' as const,
+        category: 'dulces' as const,
+        image: item.imageUrl ?? '',
+        available: item.available,
+      },
+      quantity: item.quantity,
+    }));
+    coupon = value.couponCode ?? '';
   }
 
-  function updateCart(productId: string, quantity: number) {
-    cart = cart.map(item => item.product.id === productId ? { ...item, quantity: Math.max(1, quantity) } : item);
+  function fail(error: unknown) {
+    notice = error instanceof Error ? error.message : 'No fue posible completar la operación.';
   }
 
-  function removeFromCart(productId: string) {
-    cart = cart.filter(item => item.product.id !== productId);
+  function loadCart() {
+    return fetchCart().then(applySummary).catch(fail).finally(() => loading = false);
   }
 
-  function completeOrder() {
-    cart = [];
-    navigate('/confirmacion');
+  loadCart();
+  currentUser().then(value => {
+    user = value;
+    sessionStorage.setItem('dulcepack-user-name', value.displayName.split(/\s+/)[0]);
+    if (isProtectedAdminPath(path) && value.role !== 'ADMIN') updatePath('/admin', { replace: true });
+  }).catch(() => {
+    user = null;
+    sessionStorage.removeItem('dulcepack-admin-session');
+    if (isProtectedAdminPath(path)) updatePath('/admin', { replace: true });
+  });
+
+  async function addToCart(product: Product, quantity = 1) {
+    try {
+      applySummary(await addCartItem({ productSlug: product.id, quantity }));
+      notice = `${quantity} ${product.name} agregados al carrito.`;
+    } catch (error) { fail(error); }
   }
 
-  function login(email: string) {
-    const name = email.split('@')[0].trim().toLocaleLowerCase('es-MX');
-    sessionStorage.setItem('dulcepack-user-name', name || 'cliente');
-    navigate('/');
+  async function updateCart(productId: string, quantity: number) {
+    try { applySummary(await updateCartItem(productId, quantity)); } catch (error) { fail(error); }
   }
 
-  function register(name: string) {
-    sessionStorage.setItem('dulcepack-user-name', name.trim().split(/\s+/)[0] || 'cliente');
-    navigate('/');
+  async function removeFromCart(productId: string) {
+    try { applySummary(await removeCartItem(productId)); } catch (error) { fail(error); }
+  }
+
+  async function applyCouponCode(code: string) {
+    try {
+      applySummary(code.trim() ? await applyCoupon(code) : await clearCoupon());
+    } catch (error) { fail(error); }
+  }
+
+  async function login(email: string, password: string) {
+    try {
+      const result = await loginRequest(email, password);
+      user = result.user;
+      sessionStorage.setItem('dulcepack-user-name', result.user.displayName.split(/\s+/)[0]);
+      await loadCart();
+      navigate('/');
+    } catch (error) { fail(error); }
+  }
+
+  async function register(name: string, email: string, password: string) {
+    try {
+      await registerRequest({ displayName: name, email, password });
+      await login(email, password);
+    } catch (error) { fail(error); }
+  }
+
+  async function logout() {
+    try {
+      await logoutRequest();
+      user = null;
+      sessionStorage.removeItem('dulcepack-user-name');
+      await loadCart();
+      navigate('/');
+    } catch (error) { fail(error); }
+  }
+
+  async function completeOrder(details: CheckoutDetails) {
+    if (!user) {
+      notice = 'Inicia sesión para confirmar tu pedido.';
+      navigate('/iniciar-sesion');
+      return;
+    }
+    try {
+      const key = sessionStorage.getItem('dulcepack-checkout-key') ?? crypto.randomUUID();
+      sessionStorage.setItem('dulcepack-checkout-key', key);
+      const result = await createOrder({
+        customerName: details.customerName,
+        email: user?.email ?? '',
+        deliveryAddress: details.deliveryAddress,
+      }, key);
+      orderCode = result.code;
+      lastOrder = await fetchOrder(result.code);
+      sessionStorage.removeItem('dulcepack-checkout-key');
+      await loadCart();
+      navigate(`/confirmacion?pedido=${encodeURIComponent(result.code)}`);
+    } catch (error) { fail(error); }
   }
 
   function updatePath(nextPath: string, options: NavigationOptions = {}) {
-    const allowedPath = resolvePath(nextPath);
-    if (allowedPath !== window.location.pathname) {
-      if (options.replace) history.replaceState({}, '', allowedPath);
-      else history.pushState({}, '', allowedPath);
+    const target = new URL(nextPath, window.location.origin);
+    const allowedPath = resolvePath(target.pathname);
+    const targetLocation = allowedPath === target.pathname
+      ? `${allowedPath}${target.search}${target.hash}`
+      : allowedPath;
+    const currentLocation = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (targetLocation !== currentLocation) {
+      if (options.replace) history.replaceState({}, '', targetLocation);
+      else history.pushState({}, '', targetLocation);
     }
     path = allowedPath;
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -98,6 +195,7 @@
   });
 </script>
 
+{#if notice}<div class="notice" role="status">{notice}</div>{/if}
 {#if path === '/admin/productos/nuevo'}
   <AdminNewProduct {navigate} {replaceNavigate} />
 {:else if editProductId}
@@ -118,14 +216,16 @@
   <AdminLogin {navigate} />
 {:else if path === '/registro'}
   <Register {navigate} {register} />
+{:else if path === '/recuperar'}
+  <Login {navigate} {login} recover />
 {:else if path === '/iniciar-sesion'}
   <Login {navigate} {login} />
 {:else if path === '/confirmacion'}
-  <Confirmation {navigate} {cartCount} />
+  <Confirmation {navigate} {cartCount} {lastOrder} {orderCode} />
 {:else if path === '/checkout'}
   <Checkout {cart} {cartCount} {subtotal} {shipping} {discount} {orderTotal} {navigate} {completeOrder} />
 {:else if path === '/carrito'}
-  <Cart {cart} {cartCount} {navigate} {updateCart} {removeFromCart} bind:coupon />
+  <Cart {cart} {cartCount} {subtotal} {shipping} {discount} total={orderTotal} {navigate} {updateCart} {removeFromCart} {applyCouponCode} bind:coupon />
 {:else if path.startsWith('/producto/')}
   <ProductDetail productId={path.split('/').pop() ?? ''} {navigate} {cartCount} {addToCart} />
 {:else if path === '/catalogo'}

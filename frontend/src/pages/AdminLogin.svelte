@@ -1,28 +1,32 @@
 <script lang="ts">
   import Brand from '../components/Brand.svelte';
+  import { login as loginRequest, currentUser } from '../lib/api/auth';
 
   let { navigate }: { navigate: (path: string) => void } = $props();
 
-  const demoEmail = 'admin@dulcepack.mx';
-  const demoPassword = 'DulcePack2026';
-  let email = $state(demoEmail);
-  let password = $state(demoPassword);
+  let email = $state('');
+  let password = $state('');
   let error = $state('');
   let submitting = $state(false);
 
-  function submit(event: SubmitEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     error = '';
     submitting = true;
-
-    if (email.trim().toLowerCase() !== demoEmail || password !== demoPassword) {
-      error = 'Credenciales incorrectas. Usa el acceso de demostración mostrado en el formulario.';
+    try {
+      await loginRequest(email.trim().toLowerCase(), password);
+      const user = await currentUser();
+      if (user.role !== 'ADMIN') {
+        error = 'Esta cuenta no tiene permisos administrativos.';
+        return;
+      }
+      sessionStorage.setItem('dulcepack-admin-session', 'active');
+      navigate('/admin/dashboard');
+    } catch (failure) {
+      error = failure instanceof Error ? failure.message : 'No fue posible iniciar sesión.';
+    } finally {
       submitting = false;
-      return;
     }
-
-    sessionStorage.setItem('dulcepack-admin-session', 'active');
-    navigate('/admin/dashboard');
   }
 </script>
 

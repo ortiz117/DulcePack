@@ -61,7 +61,7 @@ class CatalogFrontendContractIntegrationTests {
     void publicProductJsonContainsEveryFieldReadByTheFrontendAdapter() throws Exception {
         insertProduct("contrato", "Producto Contrato");
         String source = Files.readString(Path.of("..", "frontend", "src", "lib", "api", "catalog.ts"));
-        assertTrue(source.contains("image: response.imageUrl ?? ''"),
+        assertTrue(source.contains("image: response.imageUrl ?? productImage"),
                 "Adapter must map nullable imageUrl to the required image field");
 
         mockMvc.perform(get("/api/catalog/products/contrato"))

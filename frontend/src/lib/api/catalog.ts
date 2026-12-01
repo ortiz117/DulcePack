@@ -1,7 +1,10 @@
 import type { Category, CategoryId, Product } from '../../types/product';
+import productImage from '../../assets/fiesta-mix.webp';
 
 export const API_BASE_URL: string =
-  (globalThis as { __DULCEPACK_API__?: string }).__DULCEPACK_API__ ?? 'http://localhost:8080';
+  (import.meta.env?.VITE_API_BASE_URL as string | undefined)
+  ?? (globalThis as { __DULCEPACK_API__?: string }).__DULCEPACK_API__
+  ?? 'http://localhost:8080';
 
 export interface CatalogProductResponse {
   id: string;
@@ -53,7 +56,7 @@ export function toProduct(response: CatalogProductResponse): Product {
     category: response.category as CategoryId,
     kind: response.kind as CategoryId,
     flavor: (response.flavor ?? undefined) as Product['flavor'],
-    image: response.imageUrl ?? '',
+    image: response.imageUrl ?? productImage,
     available: response.available,
     stockStatus: response.stockStatus,
     tags: response.tags,

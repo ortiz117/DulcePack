@@ -1,31 +1,28 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-async function enableAdminSession(page: import('@playwright/test').Page) {
-  await page.addInitScript(() => sessionStorage.setItem('dulcepack-admin-session', 'active'));
-}
+import { API_URL, CLIENT_EMAIL, createClientOrder, enableAdminSession } from './helpers/api';
 
-test('pedidos muestra el listado mock fiel', async ({ page }) => {
+test('pedidos muestra órdenes reales de la API', async ({ page }) => {
+  const order = await createClientOrder(page);
   await enableAdminSession(page);
   await page.goto('/admin/pedidos');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Pedidos' })).toBeVisible();
   const table = page.getByRole('table', { name: 'Pedidos administrados' });
-  await expect(table.getByRole('row')).toHaveCount(7);
-  await expect(table.getByRole('row', { name: /DP-1048 Isaac Ortiz \$635 6 nov Pendiente/ })).toBeVisible();
-  await expect(table.getByRole('row', { name: /DP-1043 Sofía Pérez \$258 4 nov Entregado/ })).toBeVisible();
+  await expect(table.getByRole('row', { name: new RegExp(`${order.code} Cliente E2E`) })).toBeVisible();
 });
 
-test('usuarios muestra el listado mock fiel', async ({ page }) => {
+test('usuarios muestra las cuentas reales de la API', async ({ page }) => {
   await enableAdminSession(page);
+  const users = await (await page.request.get(`${API_URL}/api/admin/users?size=100`)).json();
+  const client = users.content.find((user: { email: string }) => user.email === CLIENT_EMAIL);
+  expect(client).toBeTruthy();
   await page.goto('/admin/usuarios');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Usuarios' })).toBeVisible();
   const table = page.getByRole('table', { name: 'Usuarios administrados' });
-  await expect(table.getByRole('row')).toHaveCount(6);
-  await expect(table.getByRole('row', { name: /Isaac Ortiz isaac@email.com Cliente 6 Activo/ })).toBeVisible();
-  await expect(table.getByRole('row', { name: /María Admin maria@dulcepack.mx Administrador — Activo/ })).toBeVisible();
-  await expect(table.getByRole('row', { name: /Marco Ruiz marco@email.com Cliente 1 Suspendido/ })).toBeVisible();
+  await expect(table.getByRole('row', { name: new RegExp(`Cliente E2E ${CLIENT_EMAIL} Cliente`) })).toBeVisible();
 });
 
 test('usuarios exige sesión y se abre desde la navegación administrativa', async ({ page, isMobile }) => {
@@ -44,16 +41,16 @@ test('usuarios exige sesión y se abre desde la navegación administrativa', asy
 });
 
 test('el detalle de pedido muestra productos, cliente y total en un diálogo', async ({ page }) => {
+  const order = await createClientOrder(page);
   await enableAdminSession(page);
   await page.goto('/admin/pedidos');
-  await page.getByRole('button', { name: 'Ver detalle de DP-1048' }).click();
+  await page.getByRole('button', { name: `Ver detalle de ${order.code}` }).click();
 
-  const detail = page.getByRole('dialog', { name: 'Detalle del pedido DP-1048' });
+  const detail = page.getByRole('dialog', { name: `Detalle del pedido ${order.code}` });
   await expect(detail).toBeVisible();
-  await expect(detail.getByText('Isaac Ortiz')).toBeVisible();
-  await expect(detail.getByText('Pack Fiesta Dulce')).toBeVisible();
-  await expect(detail.getByText('Box Picosita')).toBeVisible();
-  await expect(detail.getByText('$635')).toBeVisible();
+  await expect(detail.getByText('Cliente E2E')).toBeVisible();
+  await expect(detail.getByText(order.items[0].productName)).toBeVisible();
+  await expect(detail.getByText(`$${order.total}`, { exact: true })).toBeVisible();
   await detail.getByRole('button', { name: 'Cerrar detalle' }).click();
   await expect(detail).not.toBeVisible();
 });

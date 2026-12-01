@@ -1,6 +1,7 @@
 <script lang="ts">
   import Brand from './Brand.svelte';
   import Icon from './Icon.svelte';
+   import { logout as logoutRequest } from '../lib/api/auth';
   let { cartCount = 0, onpending, oncatalog, oncart, onsearch, searchOpen, active = 'inicio', searchControls = 'home-search' }: {
     cartCount?: number;
     onpending: (view: string) => void;
@@ -18,24 +19,28 @@
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
 
-  function logout() {
-    sessionStorage.removeItem('dulcepack-user-name');
-    accountName = null;
+  async function logout() {
+     try {
+       await logoutRequest();
+     } finally {
+       sessionStorage.removeItem('dulcepack-user-name');
+       accountName = null;
+     }
   }
 </script>
 
 <header class="site-header container">
   <Brand href={active === 'inicio' ? '#inicio' : '/'} />
   <nav aria-label="Navegación principal">
-    <a href="/" aria-current={active === 'inicio' ? 'page' : undefined}>Inicio</a>
-    <button type="button" aria-current={active === 'catalogo' ? 'page' : undefined} onclick={() => oncatalog ? oncatalog() : onpending('Catálogo')}>Catálogo</button>
-    <a href={active === 'inicio' ? '#promociones' : '/#promociones'}>Promociones</a>
+     <a href="/" aria-current={active === 'inicio' ? 'page' : undefined}>Inicio</a>
+     <button type="button" aria-current={active === 'catalogo' ? 'page' : undefined} onclick={() => oncatalog ? oncatalog() : onpending('Catálogo')}>Catálogo</button>
+     <a href={active === 'inicio' ? '#promociones' : '/#promociones'}>Promociones</a>
   </nav>
   <div class="header-actions">
-    <button id="search-trigger" class="search" type="button" aria-label="Buscar antojos" aria-expanded={searchOpen} aria-controls={searchControls} onclick={onsearch}><Icon name="search" /><span>Buscar antojos</span></button>
-    <button class="account" type="button" aria-label={accountName ? `Cuenta de ${accountName}` : 'Mi cuenta'} onclick={openAccount}><span>{accountName ?? 'Mi cuenta'}</span><Icon name="user" /></button>
-    {#if accountName}<button class="logout" type="button" onclick={logout}>Cerrar sesión</button>{/if}
-    <button class="cart" type="button" onclick={() => oncart ? oncart() : onpending('Carrito')} aria-label={`Carrito de demostración: ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`}><Icon name="cart" /><span class="cart-count">{cartCount}</span></button>
+     <button id="search-trigger" class="search" type="button" aria-label="Buscar antojos" aria-expanded={searchOpen} aria-controls={searchControls} onclick={onsearch}><Icon name="search" /><span>Buscar antojos</span></button>
+     <button class="account" type="button" aria-label={accountName ? `Cuenta de ${accountName}` : 'Mi cuenta'} onclick={openAccount}><span>{accountName ?? 'Mi cuenta'}</span><Icon name="user" /></button>
+     {#if accountName}<button class="logout" type="button" onclick={logout}>Cerrar sesión</button>{/if}
+     <button class="cart" type="button" onclick={() => oncart ? oncart() : onpending('Carrito')} aria-label={`Carrito: ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`}><Icon name="cart" /><span class="cart-count">{cartCount}</span></button>
   </div>
 </header>
 
