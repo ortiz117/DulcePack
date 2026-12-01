@@ -132,10 +132,12 @@
   }
 
   async function register(name: string, email: string, password: string) {
-    try {
-      await registerRequest({ displayName: name, email, password });
-      await login(email, password);
-    } catch (error) { fail(error); }
+    await registerRequest({ displayName: name, email, password });
+    const result = await loginRequest(email, password);
+    user = result.user;
+    sessionStorage.setItem('dulcepack-user-name', result.user.displayName.split(/\s+/)[0]);
+    await loadCart();
+    navigate('/');
   }
 
   async function logout() {
