@@ -27,7 +27,7 @@ WHERE NOT EXISTS (SELECT 1 FROM products product WHERE product.id = seed.id)
   AND NOT EXISTS (SELECT 1 FROM products product WHERE product.slug = seed.slug);
 
 INSERT INTO product_inventory (product_id, available, minimum_stock, version, updated_at)
-SELECT product.id, 50, 5, 0, CURRENT_TIMESTAMP
+SELECT product.id, 500, 5, 0, CURRENT_TIMESTAMP
 FROM (VALUES
         ('20000000-0000-0000-0000-000000000001'::uuid, 'fiesta'),
         ('20000000-0000-0000-0000-000000000002'::uuid, 'picosita'),
