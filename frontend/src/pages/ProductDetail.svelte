@@ -2,6 +2,7 @@
   import Header from '../components/Header.svelte';
   import Footer from '../components/Footer.svelte';
   import ProductCard from '../components/ProductCard.svelte';
+  import Toast from '../components/Toast.svelte';
   import { fetchProduct, searchProducts } from '../lib/api/catalog';
   import type { Product } from '../types/product';
 
@@ -22,12 +23,10 @@
 
   function addSelected() {
     addToCart(product, quantity);
-     notice = `${quantity} ${product.name} agregados al carrito.`;
   }
 
   function addRelated(item: Product) {
     addToCart(item);
-     notice = `${item.name} agregado al carrito.`;
   }
 </script>
 
@@ -70,7 +69,7 @@
   </section>
 </main>
 <Footer />
-{#if notice}<div class="notice" role="status">{notice}</div>{/if}
+{#if notice}<Toast message={notice} type="info" onclose={() => notice = ''} />{/if}
 
 <style>
   .breadcrumbs { display: flex; gap: 8px; margin: 34px 0; color: var(--muted); font-size: 14px; }
@@ -91,7 +90,6 @@
   .related { margin-top: 36px; }
   .related h2 { font: 600 30px 'Fredoka Variable', sans-serif; }
   .related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 42px; }
-  .notice { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 14px 20px; border-radius: 14px; background: var(--ink); color: white; z-index: 20; }
 
   @media (max-width: 760px) {
     .breadcrumbs, .availability, .meta, .benefits, .related { display: none; }

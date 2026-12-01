@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { adminSections } from '../data/admin';
   import { logout as logoutRequest } from '../lib/api/auth';
+  import Toast from './Toast.svelte';
 
   let {
     title,
@@ -17,6 +18,7 @@
 
   let menuOpen = $state(false);
   let notice = $state('');
+  let noticeType = $state<'error' | 'info'>('info');
   let loggingOut = $state(false);
 
   const routes: Partial<Record<(typeof adminSections)[number], string>> = {
@@ -30,7 +32,10 @@
   function openSection(section: (typeof adminSections)[number]) {
     const route = routes[section];
     if (route) navigate(route);
-    else notice = `${section} estará disponible en su módulo asignado.`;
+    else {
+      noticeType = 'info';
+      notice = `${section} estará disponible en su módulo asignado.`;
+    }
     menuOpen = false;
   }
 
@@ -42,7 +47,8 @@
       sessionStorage.removeItem('dulcepack-admin-session');
       navigate('/admin');
     } catch (error) {
-      notice = error instanceof Error ? error.message : 'No fue posible cerrar la sesión.';
+      noticeType = 'error';
+      notice = 'No fue posible cerrar la sesión. Inténtalo de nuevo.';
     } finally {
       loggingOut = false;
     }
@@ -77,7 +83,7 @@
         <h1>{title}</h1>
       </div>
       <div class="admin-user">
-        <button class="notification" type="button" aria-label="Notificaciones" onclick={() => notice = 'No hay notificaciones nuevas.'}>
+        <button class="notification" type="button" aria-label="Notificaciones" onclick={() => { noticeType = 'info'; notice = 'No hay notificaciones nuevas.'; }}>
           <span aria-hidden="true">🔔</span>
         </button>
         <span class="avatar" aria-hidden="true"></span>
@@ -91,7 +97,7 @@
   </main>
 </div>
 
-{#if notice}<div class="shell-toast" role="status">{notice}<button type="button" aria-label="Cerrar aviso" onclick={() => notice = ''}>×</button></div>{/if}
+{#if notice}<Toast message={notice} type={noticeType} onclose={() => notice = ''} />{/if}
 
 <style>
   .admin-shell { min-height: 100vh; padding: 32px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; background: #fff9fc; text-rendering: geometricPrecision; }
@@ -148,8 +154,7 @@
   .notification span { font-size: 18px; line-height: 1; }
   .avatar { width: 38px; height: 38px; display: block; border-radius: 50%; background: var(--pink); }
   .admin-content { min-width: 0; }
-  .shell-toast { position: fixed; right: 24px; bottom: 24px; z-index: 50; width: min(420px, calc(100% - 32px)); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 18px; border-radius: 14px; color: white; background: var(--ink); box-shadow: 0 15px 35px rgba(36,18,58,.22); }
-  .shell-toast button { border: 0; color: white; background: transparent; font-size: 24px; line-height: 1; }
+
   .scrim { display: none; }
 
   @media (max-width: 1120px) {
@@ -182,6 +187,6 @@
     .admin-user { gap: 8px; }
     .admin-user strong { display: none; }
     h1 { font-size: 20px; }
-    .shell-toast { right: 16px; bottom: 16px; }
+
   }
 </style>

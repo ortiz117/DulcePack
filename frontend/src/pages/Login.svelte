@@ -1,5 +1,6 @@
 <script lang="ts">
   import Brand from '../components/Brand.svelte';
+  import Toast from '../components/Toast.svelte';
   import { forgotPassword, resetPassword } from '../lib/api/auth';
 
   let { navigate, login, recover = false }: {
@@ -10,6 +11,7 @@
   let email = $state('');
   let password = $state('');
   let notice = $state('');
+  let noticeType = $state<'success' | 'error'>('success');
   let resetToken = $derived(new URLSearchParams(window.location.search).get('token') ?? '');
   let mode = $derived(recover ? (resetToken ? 'reset' : 'request') : 'login');
 
@@ -19,14 +21,17 @@
       if (mode === 'login') await login(email, password);
       else if (mode === 'request') {
         await forgotPassword(email);
+        noticeType = 'success';
         notice = 'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.';
       } else {
         await resetPassword(resetToken, password);
+        noticeType = 'success';
         notice = 'Contraseña actualizada. Ahora puedes iniciar sesión.';
         navigate('/iniciar-sesion');
       }
     } catch (error) {
-      notice = error instanceof Error ? error.message : 'No fue posible completar la operación.';
+      noticeType = 'error';
+      notice = 'No pudimos completar la operación. Revisa los datos e inténtalo de nuevo.';
     }
   }
 </script>
@@ -56,7 +61,7 @@
     </section>
   </section>
 </main>
-{#if notice}<div class="notice" role="status">{notice}</div>{/if}
+{#if notice}<Toast message={notice} type={noticeType} onclose={() => notice = ''} />{/if}
 
 <style>
   .auth-page { min-height: 100vh; padding: 24px 5%; display: grid; place-items: start center; background: #fff9fc; }
@@ -74,7 +79,7 @@
   .link { display: block; border: 0; background: transparent; color: var(--purple); padding: 0; font-weight: 700; text-align: left; }
   .forgot { margin: 2px 0 16px; }
   .switch { margin-top: 22px; }
-  .notice { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); padding: 16px 20px; border-radius: 14px; background: var(--ink); color: white; }
+
   @media (max-width: 700px) {
     .auth-page { display: block; padding: 0; }
     .auth-card { min-height: 100vh; display: block; border-radius: 0; }

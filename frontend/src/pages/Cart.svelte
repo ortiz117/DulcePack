@@ -1,6 +1,7 @@
 <script lang="ts">
   import Header from '../components/Header.svelte';
   import Footer from '../components/Footer.svelte';
+  import Toast from '../components/Toast.svelte';
   import type { CartItem } from '../types/product';
 
   let { cart, cartCount, subtotal, shipping, discount, total, navigate, updateCart, removeFromCart,
@@ -59,7 +60,7 @@
   {/if}
 </main>
 <Footer />
-{#if notice}<div class="notice" role="status">{notice}</div>{/if}
+{#if notice}<Toast message={notice} type="info" onclose={() => notice = ''} />{/if}
 
 <style>
   h1 { margin: 34px 0 30px; font: 600 38px 'Fredoka Variable', sans-serif; }
@@ -86,7 +87,7 @@
   .checkout, .empty button { min-height: 48px; margin-top: 24px; padding: 0 30px; border: 0; border-radius: 12px; background: var(--purple); color: white; font-weight: 800; }
   .empty { min-height: 520px; padding: 64px; border-radius: 22px; background: white; text-align: center; }
   .empty h2 { font: 600 30px 'Fredoka Variable', sans-serif; }
-  .notice { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 14px 20px; border-radius: 14px; background: var(--ink); color: white; }
+
   @media (max-width: 700px) {
     h1 { margin: 24px 0 20px; font-size: 30px; }
     .cart-layout { display: block; min-height: 700px; }
