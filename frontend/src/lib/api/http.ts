@@ -1,7 +1,12 @@
 import { API_BASE_URL } from './catalog';
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, public readonly code: string, message: string) {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly fieldErrors: Readonly<Record<string, string>> = {},
+  ) {
     super(message);
     this.name = 'ApiError';
   }
@@ -46,14 +51,24 @@ async function requestWithRetry<T>(path: string, init: RequestInit, hasRetried: 
   if (!response.ok) {
     let code = `HTTP_${response.status}`;
     let message = `Error ${response.status}`;
+    let fieldErrors: Record<string, string> = {};
     try {
-      const body = await response.json();
+      const body = await response.json() as {
+        code?: string;
+        message?: string;
+        fieldErrors?: Record<string, unknown>;
+      };
       code = body.code ?? code;
       message = body.message ?? message;
+      if (body.fieldErrors && typeof body.fieldErrors === 'object') {
+        fieldErrors = Object.fromEntries(
+          Object.entries(body.fieldErrors).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+        );
+      }
     } catch {
       /* respuesta sin cuerpo JSON */
     }
-    throw new ApiError(response.status, code, message);
+    throw new ApiError(response.status, code, message, fieldErrors);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;

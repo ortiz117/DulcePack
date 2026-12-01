@@ -1,5 +1,6 @@
 <script lang="ts">
   import Header from '../components/Header.svelte';
+  import Toast from '../components/Toast.svelte';
   import type { Order } from '../lib/api/orders';
   import { fetchOrder } from '../lib/api/orders';
   let { navigate, cartCount, lastOrder, orderCode }: {
@@ -33,7 +34,7 @@
     <button type="button" onclick={() => navigate('/')}>Volver al inicio</button>
   </section>
 </main>
-{#if notice}<div class="notice" role="status">{notice}</div>{/if}
+{#if notice}<Toast message={notice} type="info" onclose={() => notice = ''} />{/if}
 
 <style>
   .confirmation-wrap { min-height: 800px; }
@@ -44,7 +45,7 @@
   .estimate { display: block; margin: 24px 0; color: var(--purple); font-size: 21px; }
   button { min-height: 48px; padding: 0 44px; border: 0; border-radius: 12px; background: var(--purple); color: white; font-weight: 800; }
   .mobile-title { display: none; }
-  .notice { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 14px 20px; border-radius: 14px; background: var(--ink); color: white; }
+
   @media (max-width: 700px) {
     .confirmation-wrap { min-height: 760px; }
     .confirmation { min-height: 520px; margin-top: 20px; padding: 40px 28px; box-shadow: none; }

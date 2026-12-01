@@ -5,6 +5,7 @@
   import Button from '../components/Button.svelte';
   import ProductCard from '../components/ProductCard.svelte';
   import Icon from '../components/Icon.svelte';
+  import Toast from '../components/Toast.svelte';
   import { fetchCategories, searchProducts } from '../lib/api/catalog';
   import type { Category } from '../types/product';
   import heroImage from '../assets/fiesta-hero.webp';
@@ -46,7 +47,6 @@
   }
   function addDemoProduct(product: Product) {
     addToCart(product);
-     notice = `${product.name} agregado al carrito.`;
   }
 </script>
 
@@ -89,10 +89,7 @@
   </aside>
 </main>
 <Footer />
-<div class="notice" class:visible={notice !== ''}>
-  <span role="status" aria-live="polite" aria-atomic="true">{notice}</span>
-  {#if notice}<button type="button" aria-label="Cerrar aviso" onclick={() => notice = ''}>×</button>{/if}
-</div>
+{#if notice}<Toast message={notice} type="info" onclose={() => notice = ''} />{/if}
 
 <style>
   .home-search { background: white; border: 1px solid #e7dcee; padding: 20px; border-radius: 16px; margin-bottom: 24px; }
@@ -103,9 +100,7 @@
   .home-search p { color: var(--muted); margin-bottom: 0; font-size: 14px; }
   .empty-state { grid-column: 1 / -1; padding: 40px 20px; border: 1px dashed var(--purple); border-radius: 16px; text-align: center; }
 
-  .notice { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); background: var(--ink); color: white; padding: 16px 20px; border-radius: 16px; box-shadow: 0 8px 32px #24123a30; z-index: 20; font-size: 14px; opacity: 0; pointer-events: none; }
-  .notice.visible { opacity: 1; pointer-events: auto; display: flex; gap: 16px; align-items: center; }
-  .notice button { flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; background: #ffffff15; color: white; border: 0; font-size: 26px; }
+
   .hero { background: var(--purple); color: white; border-radius: 30px; padding: 48px; display: grid; grid-template-columns: 1fr 1.05fr; gap: 48px; align-items: center; min-height: 430px; }
   .hero[hidden], .categories[hidden], .benefits[hidden] { display: none; }
   .eyebrow { display: inline-flex; background: var(--yellow); color: var(--ink); padding: 6px 12px; font-size: 12px; border-radius: 50px; }
