@@ -1,5 +1,6 @@
 <script lang="ts">
   import Brand from '../components/Brand.svelte';
+  import Icon from '../components/Icon.svelte';
   import { ApiError } from '../lib/api/http';
 
   type FieldName = 'name' | 'email' | 'password' | 'confirmation';
@@ -17,6 +18,8 @@
   let errors = $state<FieldErrors>({});
   let formError = $state('');
   let submitting = $state(false);
+  let showPassword = $state(false);
+  let showConfirmation = $state(false);
 
   const passwordRequirements = $derived([
     { label: 'Entre 12 y 72 caracteres', met: password.length >= 12 && password.length <= 72 },
@@ -166,19 +169,29 @@
         {#if errors.email}<p class="field-error" id="register-email-error" role="alert">{errors.email}</p>{/if}
 
         <label for="register-password">Contraseña</label>
-        <input
-          id="register-password"
-          type="password"
-          required
-          minlength="12"
-          autocomplete="new-password"
-          bind:value={password}
-          placeholder="Entre 12 y 72 caracteres"
-          aria-invalid={Boolean(errors.password)}
-          aria-describedby={errors.password ? 'password-guidance register-password-error' : 'password-guidance'}
-          oninput={() => clearError('password')}
-          disabled={submitting}
-        />
+        <div class="password-field">
+          <input
+            id="register-password"
+            type={showPassword ? 'text' : 'password'}
+            required
+            minlength="12"
+            autocomplete="new-password"
+            bind:value={password}
+            placeholder="Entre 12 y 72 caracteres"
+            aria-invalid={Boolean(errors.password)}
+            aria-describedby={errors.password ? 'password-guidance register-password-error' : 'password-guidance'}
+            oninput={() => clearError('password')}
+            disabled={submitting}
+          />
+          <button
+            class="visibility-toggle"
+            type="button"
+            aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            aria-pressed={showPassword}
+            onclick={() => showPassword = !showPassword}
+            disabled={submitting}
+          ><Icon name={showPassword ? 'eye-off' : 'eye'} /></button>
+        </div>
         <div class="password-summary" id="password-guidance" aria-live="polite">
           <span data-testid="password-character-count">{password.length}/72 caracteres</span>
           <span data-testid="password-requirements-count">{metRequirements} de 5 requisitos cumplidos</span>
@@ -194,21 +207,31 @@
         {#if errors.password}<p class="field-error" id="register-password-error" role="alert">{errors.password}</p>{/if}
 
         <label for="register-confirmation">Confirmar contraseña</label>
-        <input
-          id="register-confirmation"
-          type="password"
-          required
-          minlength="12"
-          autocomplete="new-password"
-          bind:value={confirmation}
-          placeholder="Repite tu contraseña"
-          aria-invalid={Boolean(errors.confirmation) || (confirmation.length > 0 && !passwordsMatch)}
-          aria-describedby={errors.confirmation
-            ? `${confirmation ? 'confirmation-status ' : ''}register-confirmation-error`
-            : confirmation ? 'confirmation-status' : undefined}
-          oninput={() => clearError('confirmation')}
-          disabled={submitting}
-        />
+        <div class="password-field">
+          <input
+            id="register-confirmation"
+            type={showConfirmation ? 'text' : 'password'}
+            required
+            minlength="12"
+            autocomplete="new-password"
+            bind:value={confirmation}
+            placeholder="Repite tu contraseña"
+            aria-invalid={Boolean(errors.confirmation) || (confirmation.length > 0 && !passwordsMatch)}
+            aria-describedby={errors.confirmation
+              ? `${confirmation ? 'confirmation-status ' : ''}register-confirmation-error`
+              : confirmation ? 'confirmation-status' : undefined}
+            oninput={() => clearError('confirmation')}
+            disabled={submitting}
+          />
+          <button
+            class="visibility-toggle"
+            type="button"
+            aria-label={showConfirmation ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'}
+            aria-pressed={showConfirmation}
+            onclick={() => showConfirmation = !showConfirmation}
+            disabled={submitting}
+          ><Icon name={showConfirmation ? 'eye-off' : 'eye'} /></button>
+        </div>
         {#if confirmation}
           <p id="confirmation-status" class:match={passwordsMatch} class:mismatch={!passwordsMatch} aria-live="polite">
             {passwordsMatch ? 'Las contraseñas coinciden.' : 'Las contraseñas no coinciden.'}
@@ -240,6 +263,12 @@
   input:focus { border-color: var(--purple); outline: 2px solid color-mix(in srgb, var(--purple) 22%, transparent); outline-offset: 1px; }
   input[aria-invalid="true"] { border-color: #b42318; }
   input:disabled { opacity: .7; cursor: wait; }
+  .password-field { position: relative; }
+  .password-field input { padding-right: 52px; }
+  .visibility-toggle { position: absolute; top: 50%; right: 8px; width: 40px; height: 40px; display: grid; place-items: center; transform: translateY(-50%); border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
+  .visibility-toggle:hover { color: var(--purple); background: #f8f0fb; }
+  .visibility-toggle:focus-visible { outline: 2px solid var(--purple); outline-offset: 1px; }
+  .visibility-toggle:disabled { opacity: .55; cursor: wait; }
   .password-summary { display: flex; justify-content: space-between; gap: 12px; margin-top: 9px; color: var(--muted); font-size: 12px; }
   .password-requirements { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 16px; margin: 12px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
   .password-requirements li { display: flex; align-items: center; gap: 7px; }

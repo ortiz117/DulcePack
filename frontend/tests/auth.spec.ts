@@ -53,6 +53,29 @@ test('una sesión conocida se renueva cuando expira la cookie de acceso', async 
   expect(me.ok()).toBeTruthy();
 });
 
+test('cada campo de contraseña se puede mostrar u ocultar de forma independiente', async ({ page }) => {
+  await page.goto('/registro');
+  const passwordInput = page.getByLabel('Contraseña', { exact: true });
+  const confirmationInput = page.getByLabel('Confirmar contraseña');
+
+  await passwordInput.fill('Password123!');
+  await confirmationInput.fill('Password123!');
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+  await expect(confirmationInput).toHaveAttribute('type', 'password');
+
+  await page.getByRole('button', { name: 'Mostrar contraseña', exact: true }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'text');
+  await expect(confirmationInput).toHaveAttribute('type', 'password');
+
+  await page.getByRole('button', { name: 'Mostrar confirmación de contraseña' }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'text');
+  await expect(confirmationInput).toHaveAttribute('type', 'text');
+
+  await page.getByRole('button', { name: 'Ocultar contraseña', exact: true }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+  await expect(confirmationInput).toHaveAttribute('type', 'text');
+});
+
 test('el registro refleja la política de contraseña y no envía datos inválidos', async ({ page }) => {
   let registrationRequests = 0;
   page.on('request', request => {
