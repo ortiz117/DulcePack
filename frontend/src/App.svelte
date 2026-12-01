@@ -14,6 +14,7 @@
   import AdminNewProduct from './pages/AdminNewProduct.svelte';
   import AdminOrders from './pages/AdminOrders.svelte';
   import AdminUsers from './pages/AdminUsers.svelte';
+  import Toast from './components/Toast.svelte';
   import type { CartItem, Product } from './types/product';
   import type { CartSummary } from './lib/api/cart';
   import { fetchCart, addCartItem, updateCartItem, removeCartItem, applyCoupon, clearCoupon } from './lib/api/cart';
@@ -21,9 +22,11 @@
   import type { SessionUser } from './lib/api/auth';
   import { createOrder, fetchOrder } from './lib/api/orders';
   import type { Order } from './lib/api/orders';
+  import { ApiError } from './lib/api/http';
 
   type NavigationOptions = { replace?: boolean };
   type CheckoutDetails = { customerName: string; deliveryAddress: string };
+  type ToastType = 'success' | 'error' | 'warning' | 'info';
 
   const adminProductEditPath = /^\/admin\/productos\/([^/]+)\/editar$/;
   const isProtectedAdminPath = (value: string) => value.startsWith('/admin/');
@@ -58,6 +61,8 @@
   let orderTotal = $derived(summary.total);
   let loading = $state(true);
   let notice = $state('');
+  let noticeType = $state<ToastType>('info');
+  let noticeId = $state(0);
   let user = $state<SessionUser | null>(null);
   let orderCode = $state('');
   let lastOrder = $state<Order | null>(null);
@@ -81,8 +86,33 @@
     coupon = value.couponCode ?? '';
   }
 
+  function showNotice(message: string, type: ToastType = 'info') {
+    notice = message;
+    noticeType = type;
+    noticeId += 1;
+  }
+
+  function friendlyError(error: unknown): string {
+    if (error instanceof ApiError) {
+      if (error.code.includes('STOCK')) return 'No hay existencias suficientes para completar la operación.';
+      if (error.code.includes('COUPON')) return 'El cupón no es válido o ya no está disponible.';
+      if (error.code.includes('LOGIN') || error.code === 'INVALID_CREDENTIALS') {
+        return error.status === 429
+          ? 'Has realizado demasiados intentos. Espera unos minutos y vuelve a intentarlo.'
+          : 'El correo o la contraseña no coinciden.';
+      }
+      if (error.status === 401) return 'Tu sesión terminó. Inicia sesión nuevamente para continuar.';
+      if (error.status === 403) return 'No tienes permiso para realizar esta acción.';
+      if (error.status === 404) return 'No encontramos la información solicitada.';
+      if (error.status === 409) return 'La operación no pudo completarse porque los datos cambiaron. Inténtalo nuevamente.';
+      if (error.status === 429) return 'Has realizado demasiadas solicitudes. Espera unos minutos y vuelve a intentarlo.';
+    }
+    if (error instanceof TypeError) return 'No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';
+    return 'No pudimos completar la operación. Inténtalo de nuevo.';
+  }
+
   function fail(error: unknown) {
-    notice = error instanceof Error ? error.message : 'No fue posible completar la operación.';
+    showNotice(friendlyError(error), 'error');
   }
 
   function loadCart() {
@@ -103,7 +133,12 @@
   async function addToCart(product: Product, quantity = 1) {
     try {
       applySummary(await addCartItem({ productSlug: product.id, quantity }));
-      notice = `${quantity} ${product.name} agregados al carrito.`;
+      showNotice(
+        quantity === 1
+          ? `${product.name} se agregó al carrito.`
+          : `${quantity} unidades de ${product.name} se agregaron al carrito.`,
+        'success',
+      );
     } catch (error) { fail(error); }
   }
 
@@ -152,7 +187,7 @@
 
   async function completeOrder(details: CheckoutDetails) {
     if (!user) {
-      notice = 'Inicia sesión para confirmar tu pedido.';
+      showNotice('Inicia sesión para confirmar tu pedido.', 'warning');
       navigate('/iniciar-sesion');
       return;
     }
@@ -197,7 +232,11 @@
   });
 </script>
 
-{#if notice}<div class="notice" role="status">{notice}</div>{/if}
+{#if notice}
+  {#key noticeId}
+    <Toast message={notice} type={noticeType} onclose={() => notice = ''} />
+  {/key}
+{/if}
 {#if path === '/admin/productos/nuevo'}
   <AdminNewProduct {navigate} {replaceNavigate} />
 {:else if editProductId}
