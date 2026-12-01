@@ -2,6 +2,7 @@ package com.dulcepack.backend.orders;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -10,6 +11,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -73,10 +75,29 @@ class OrderService {
             return transactions.execute(status -> createInTransaction(request, ownerSubject, rawCartToken,
                     idempotencyKey, requestFingerprint));
         } catch (DataIntegrityViolationException exception) {
-            var concurrent = orderRepository.findByOwnerSubjectAndIdempotencyKey(ownerSubject, idempotencyKey)
-                    .orElseThrow(() -> exception);
-            return resolveExisting(concurrent, requestFingerprint);
+            if (isUniqueConstraintViolation(exception)) {
+                var concurrent = orderRepository.findByOwnerSubjectAndIdempotencyKey(ownerSubject, idempotencyKey)
+                        .orElseThrow(() -> exception);
+                return resolveExisting(concurrent, requestFingerprint);
+            }
+            throw exception;
         }
+    }
+
+    private boolean isUniqueConstraintViolation(DataIntegrityViolationException exception) {
+        Throwable cause = exception.getCause();
+        while (cause != null) {
+            if (cause instanceof ConstraintViolationException cve) {
+                String constraintName = cve.getConstraintName();
+                return constraintName != null && constraintName.contains("uk_orders_owner_idempotency");
+            }
+            if (cause instanceof SQLException sqlEx) {
+                String sqlState = sqlEx.getSQLState();
+                return "23505".equals(sqlState);
+            }
+            cause = cause.getCause();
+        }
+        return false;
     }
 
     private OrderResponse createInTransaction(CreateOrderRequest request, String ownerSubject, String rawCartToken,
