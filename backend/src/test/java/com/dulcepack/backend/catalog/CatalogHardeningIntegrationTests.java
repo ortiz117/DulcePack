@@ -113,6 +113,17 @@ class CatalogHardeningIntegrationTests {
     }
 
     @Test
+    void allowsOrderIdempotencyHeaderFromConfiguredFrontend() throws Exception {
+        mockMvc.perform(options("/api/orders")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "content-type,idempotency-key,x-xsrf-token"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Headers",
+                        org.hamcrest.Matchers.containsString("idempotency-key")));
+    }
+
+    @Test
     void wildcardSearchDoesNotReturnEveryProduct() throws Exception {
         insertProduct("box-picosita", "Box Picosita", new BigDecimal("159.00"), 7, 10);
 
