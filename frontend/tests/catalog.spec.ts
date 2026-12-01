@@ -1,12 +1,14 @@
 import { test, expect } from '@playwright/test';
+import { API_URL } from './helpers/api';
 
 test('Catálogo abre una vista propia con todos los productos', async ({ page, isMobile }) => {
+  const products = await (await page.request.get(`${API_URL}/api/catalog/products`)).json();
   await page.goto('/');
   await page.getByRole('button', { name: isMobile ? 'Ver catálogo' : 'Catálogo', exact: true }).click();
 
   await expect(page).toHaveURL(/\/catalogo$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Catálogo de antojos' })).toBeVisible();
-  await expect(page.getByRole('article')).toHaveCount(6);
+  await expect(page.getByRole('article')).toHaveCount(products.length);
 });
 
 test('los filtros de categoría y precio se pueden combinar y restablecer', async ({ page, isMobile }) => {
@@ -63,5 +65,5 @@ test('un producto abre su detalle y agrega la cantidad seleccionada', async ({ p
   await page.getByRole('button', { name: 'Aumentar cantidad' }).click();
   await expect(quantity).toHaveText('3');
   await page.getByRole('button', { name: 'Agregar 3 Pack Fiesta Dulce al carrito' }).click();
-  await expect(page.getByRole('button', { name: 'Carrito de demostración: 3 productos' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Carrito: 3 productos' })).toBeVisible();
 });

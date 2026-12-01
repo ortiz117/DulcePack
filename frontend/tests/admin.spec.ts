@@ -10,7 +10,15 @@ test('el dashboard redirige al login cuando no existe una sesión administrativa
   await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
 });
 
-test('el acceso administrativo valida credenciales mock y abre el dashboard', async ({ page }) => {
+test('una marca local falsificada no concede acceso administrativo', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('dulcepack-admin-session', 'active'));
+  await page.goto('/admin/dashboard');
+
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
+});
+
+test('el acceso administrativo valida credenciales reales y abre el dashboard', async ({ page }) => {
   await page.goto('/admin');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
@@ -27,7 +35,7 @@ test('el acceso administrativo valida credenciales mock y abre el dashboard', as
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible();
   const report = await (await page.request.get(`${API_URL}/api/admin/reports/orders/summary`)).json();
-  await expect(page.getByText(`$${Number(report.grossRevenue).toLocaleString('es-MX')}`)).toBeVisible();
+  await expect(page.getByText(`$${Number(report.grossRevenue).toLocaleString('es-MX')}`, { exact: true })).toBeVisible();
   await expect(page.getByText(String(report.totalOrders), { exact: true }).first()).toBeVisible();
 });
 
@@ -75,6 +83,9 @@ test('el dashboard navega a todos los módulos administrativos reales', async ({
   if (isMobile) await page.getByRole('button', { name: 'Abrir menú administrativo' }).click();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(/\/admin$/);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dulcepack-admin-session'))).toBeNull();
+  const me = await page.request.get(`${API_URL}/api/users/me`);
+  expect(me.status()).toBe(401);
 });
 
 test('la navegación administrativa móvil se abre y cierra', async ({ page, isMobile }) => {

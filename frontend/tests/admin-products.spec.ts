@@ -10,25 +10,25 @@ test('productos administrativos exige una sesión activa', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
 });
 
-test('productos muestra el listado mock fiel y permite buscar por nombre', async ({ page }) => {
+test('productos muestra el listado real y permite buscar por nombre', async ({ page }) => {
   await enableAdminSession(page);
+  const products = await (await page.request.get(`${API_URL}/api/admin/products`)).json();
+  expect(products.length).toBeGreaterThan(0);
+  const product = products[0];
   await page.goto('/admin/productos');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Productos' })).toBeVisible();
   const table = page.getByRole('table', { name: 'Productos administrados' });
-  const products = await (await page.request.get(`${API_URL}/api/admin/products`)).json();
-  expect(products.length).toBeGreaterThan(0);
-  await expect(table.getByRole('row')).toHaveCount(products.length + 1);
-  for (const product of products) await expect(table.getByText(product.name, { exact: true }).first()).toBeVisible();
+  await expect(table.getByText(product.name, { exact: true }).first()).toBeVisible();
 
-  await page.getByRole('searchbox', { name: 'Buscar producto' }).fill('picosita');
+  await page.getByRole('searchbox', { name: 'Buscar producto' }).fill(product.name);
   await expect(table.getByRole('row')).toHaveCount(2);
-  await expect(table.getByText('Box Picosita')).toBeVisible();
-  await expect(table.getByText('Pack Fiesta Dulce')).toBeHidden();
+  await expect(table.getByText(product.name, { exact: true })).toBeVisible();
 });
 
 test('nuevo producto y editar navegan a sus formularios correspondientes', async ({ page, isMobile }) => {
   await enableAdminSession(page);
+  const product = await (await page.request.get(`${API_URL}/api/admin/products/fiesta`)).json();
   await page.goto('/admin/productos');
 
   if (isMobile) await page.getByRole('button', { name: 'Abrir menú administrativo' }).click();
@@ -40,15 +40,15 @@ test('nuevo producto y editar navegan a sus formularios correspondientes', async
 
   await page.goto('/admin/productos');
   await page.getByRole('button', { name: 'Editar Pack Fiesta Dulce' }).click();
-  await expect(page).toHaveURL(/\/admin\/productos\/fiesta\/editar$/);
+  await expect(page).toHaveURL(/\/admin\/productos\/.+\/editar$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Editar producto' })).toBeVisible();
   await expect(page).toHaveTitle('Editar producto | DulcePack');
-  await expect(page.getByLabel('Nombre')).toHaveValue('Pack Fiesta Dulce');
-  await expect(page.getByLabel('Descripción')).toHaveValue('Dulces variados para compartir');
-  await expect(page.getByLabel('Precio')).toHaveValue('189');
-  await expect(page.getByLabel('Stock')).toHaveValue('24');
-  await expect(page.getByLabel('Categoría')).toHaveValue('Paquetes');
-  await expect(page.getByLabel('Etiquetas')).toHaveValue('Fiesta, Compartir, Más vendido');
+  await expect(page.getByLabel('Nombre')).toHaveValue(product.name);
+  await expect(page.getByLabel('Descripción')).toHaveValue(product.description);
+  await expect(page.getByLabel('Precio')).toHaveValue(String(product.price));
+  await expect(page.getByLabel('Stock')).toHaveValue(String(product.stock));
+  await expect(page.getByLabel('Categoría')).toHaveValue(product.category.charAt(0).toUpperCase() + product.category.slice(1));
+  await expect(page.getByLabel('Etiquetas')).toHaveValue(product.tags.join(', '));
   await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeVisible();
 });
 

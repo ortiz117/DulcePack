@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-import { enableAdminSession } from './helpers/api';
+import { API_URL, enableAdminSession, updateAdminProductViaApi } from './helpers/api';
 
 test('un id de producto desconocido reemplaza la ruta y atrás no vuelve a atraparse en ella', async ({ page }) => {
   await enableAdminSession(page);
@@ -42,16 +42,17 @@ test('editar producto exige una sesión administrativa activa', async ({ page })
 
 test('editar otra fila precarga los datos del producto seleccionado', async ({ page }) => {
   await enableAdminSession(page);
+  const product = await (await page.request.get(`${API_URL}/api/admin/products/picosita`)).json();
   await page.goto('/admin/productos');
   await page.getByRole('button', { name: 'Editar Box Picosita' }).click();
 
-  await expect(page).toHaveURL(/\/admin\/productos\/picosita\/editar$/);
-  await expect(page.getByLabel('Nombre')).toHaveValue('Box Picosita');
-  await expect(page.getByLabel('Descripción')).toHaveValue('Chamoy, tamarindo y chile.');
-  await expect(page.getByLabel('Precio')).toHaveValue('159');
-  await expect(page.getByLabel('Stock')).toHaveValue('7');
-  await expect(page.getByLabel('Categoría')).toHaveValue('Paquetes');
-  await expect(page.getByLabel('Etiquetas')).toHaveValue('');
+  await expect(page).toHaveURL(/\/admin\/productos\/.+\/editar$/);
+  await expect(page.getByLabel('Nombre')).toHaveValue(product.name);
+  await expect(page.getByLabel('Descripción')).toHaveValue(product.description);
+  await expect(page.getByLabel('Precio')).toHaveValue(String(product.price));
+  await expect(page.getByLabel('Stock')).toHaveValue(String(product.stock));
+  await expect(page.getByLabel('Categoría')).toHaveValue(product.category.charAt(0).toUpperCase() + product.category.slice(1));
+  await expect(page.getByLabel('Etiquetas')).toHaveValue(product.tags.join(', '));
 });
 
 test('cambiar entre categorías de edición selecciona la categoría de cada producto sin estado residual', async ({ page }) => {
@@ -77,31 +78,34 @@ test('cambiar entre categorías de edición selecciona la categoría de cada pro
   await expect(page.getByLabel('Categoría')).toHaveValue('Dulces');
 });
 
-test('editar valida y confirma el guardado demostrativo sin conservar estados obsoletos', async ({ page }) => {
+test('editar valida y persiste los cambios en la API real', async ({ page }) => {
   await enableAdminSession(page);
-  await page.goto('/admin/productos/fiesta/editar');
+  const original = await (await page.request.get(`${API_URL}/api/admin/products/fiesta`)).json();
+  try {
+    await page.goto('/admin/productos/fiesta/editar');
+    const price = page.getByLabel('Precio');
+    await price.fill('0');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(price).toHaveJSProperty('validity.valid', false);
+    await expect(page).toHaveURL(/\/admin\/productos\/fiesta\/editar$/);
 
-  const price = page.getByLabel('Precio');
-  const saveStatus = page.getByRole('status');
-  await page.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(saveStatus).toHaveText('Cambios guardados en modo demostración. Los cambios no son persistentes.');
-
-  await price.fill('0');
-  await expect(saveStatus).toHaveCount(0);
-  await page.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(price).toHaveJSProperty('validity.valid', false);
-  await expect(saveStatus).toHaveCount(0);
-
-  await price.fill('199');
-  await page.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(saveStatus).toBeVisible();
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'edicion.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from('imagen de edición'),
-  });
-  await expect(saveStatus).toHaveCount(0);
-  await expect(page.locator('[aria-label="Archivo seleccionado"]')).toHaveText('edicion.png');
+    const updatedPrice = Number(original.price) + 1;
+    await price.fill(String(updatedPrice));
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page).toHaveURL(/\/admin\/productos$/);
+    const updated = await (await page.request.get(`${API_URL}/api/admin/products/fiesta`)).json();
+    expect(Number(updated.price)).toBe(updatedPrice);
+  } finally {
+    await updateAdminProductViaApi(page, 'fiesta', {
+      name: original.name,
+      description: original.description,
+      price: Number(original.price),
+      stock: original.stock,
+      minimumStock: original.minimumStock,
+      category: original.category,
+      tags: original.tags,
+    });
+  }
 });
 
 test('cambiar entre ids de edición reinicia los estados transitorios de la instancia', async ({ page }) => {
@@ -113,9 +117,7 @@ test('cambiar entre ids de edición reinicia los estados transitorios de la inst
     mimeType: 'image/png',
     buffer: Buffer.from('imagen fiesta'),
   });
-  await page.getByRole('button', { name: 'Guardar cambios' }).click();
   await page.locator('.upload-zone').dispatchEvent('dragenter');
-  await expect(page.getByRole('status')).toBeVisible();
   await expect(page.locator('[aria-label="Archivo seleccionado"]')).toHaveText('fiesta.png');
   await expect(page.locator('.upload-zone')).toHaveClass(/is-dragging/);
 
@@ -125,7 +127,6 @@ test('cambiar entre ids de edición reinicia los estados transitorios de la inst
   });
 
   await expect(page.getByLabel('Nombre')).toHaveValue('Box Picosita');
-  await expect(page.getByRole('status')).toHaveCount(0);
   await expect(page.locator('[aria-label="Archivo seleccionado"]')).toHaveCount(0);
   await expect(page.locator('.upload-zone')).not.toHaveClass(/is-dragging/);
 

@@ -4,8 +4,14 @@ import AxeBuilder from '@axe-core/playwright';
 test('inicio no tiene errores de consola, recursos rotos ni enlaces internos inválidos', async ({ page }) => {
   const failures: string[] = [];
   page.on('pageerror', error => failures.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') failures.push(message.text()); });
-  page.on('response', response => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`); });
+  page.on('console', message => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) failures.push(message.text());
+  });
+  page.on('requestfailed', request => failures.push(`request failed: ${request.url()} (${request.failure()?.errorText ?? 'unknown'})`));
+  page.on('response', response => {
+    const anonymousSessionProbe = response.status() === 401 && response.url().endsWith('/api/users/me');
+    if (response.status() >= 400 && !anonymousSessionProbe) failures.push(`${response.status()} ${response.url()}`);
+  });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
   await page.locator('footer').scrollIntoViewIfNeeded();
