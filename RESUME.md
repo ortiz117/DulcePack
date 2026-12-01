@@ -8,7 +8,7 @@ Worktree: `/home/isaac/Escritorio/DulcePack/.worktrees/estabilizacion-final`
 
 La fuente de verdad es el código actual y las pruebas reales. La documentación histórica del prototipo quedó obsoleta después de integrar el backend, PostgreSQL y las APIs reales.
 
-La rama local está en `ab5e6c7`, un commit por delante de `origin/fix/estabilizacion-final` (`091da49`). `origin/develop` y `origin/main` permanecen en `1cfe0b9`.
+La rama `develop` local y remota apuntan a `86b0b57`. `main` permanece en `1cfe0b9`. `fix/estabilizacion-final` apunta a `8196c15`.
 
 Existen cambios recuperados sin commit en 23 archivos rastreados y el archivo nuevo `frontend/tests/global-setup.ts`. No se reaplicó ningún respaldo.
 
