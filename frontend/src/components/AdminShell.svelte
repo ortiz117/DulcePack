@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { adminSections } from '../data/admin';
+  import { logout as logoutRequest } from '../lib/api/auth';
 
   let {
     title,
@@ -16,6 +17,7 @@
 
   let menuOpen = $state(false);
   let notice = $state('');
+  let loggingOut = $state(false);
 
   const routes: Partial<Record<(typeof adminSections)[number], string>> = {
     Resumen: '/admin/dashboard',
@@ -32,9 +34,18 @@
     menuOpen = false;
   }
 
-  function logout() {
-    sessionStorage.removeItem('dulcepack-admin-session');
-    navigate('/admin');
+  async function logout() {
+    if (loggingOut) return;
+    loggingOut = true;
+    try {
+      await logoutRequest();
+      sessionStorage.removeItem('dulcepack-admin-session');
+      navigate('/admin');
+    } catch (error) {
+      notice = error instanceof Error ? error.message : 'No fue posible cerrar la sesión.';
+    } finally {
+      loggingOut = false;
+    }
   }
 </script>
 
@@ -54,7 +65,7 @@
         <button class:active={section === active} type="button" aria-current={section === active ? 'page' : undefined} onclick={() => openSection(section)}>{section}</button>
       {/each}
     </nav>
-    <button class="logout" type="button" onclick={logout}>Cerrar sesión</button>
+    <button class="logout" type="button" onclick={logout} disabled={loggingOut}>{loggingOut ? 'Cerrando…' : 'Cerrar sesión'}</button>
   </aside>
 
   <main class="admin-main">

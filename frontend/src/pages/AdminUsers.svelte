@@ -1,8 +1,25 @@
 <script lang="ts">
   import AdminShell from '../components/AdminShell.svelte';
-  import { adminUsers } from '../data/admin';
+  import { fetchAdminUsers, setUserStatus } from '../lib/api/admin';
 
   let { navigate }: { navigate: (path: string) => void } = $props();
+  let adminUsers = $state<{ id: string; name: string; email: string; role: string; orders: number | null; status: string }[]>([]);
+  let notice = $state('');
+  $effect(() => {
+    fetchAdminUsers().then(values => adminUsers = values.map(user => ({
+      id: user.id, name: user.displayName, email: user.email,
+      role: user.role === 'ADMIN' ? 'Administrador' : 'Cliente', orders: null,
+      status: user.status === 'SUSPENDED' ? 'Suspendido' : 'Activo',
+    }))).catch(error => notice = error.message);
+  });
+  async function toggleStatus(user: typeof adminUsers[number]) {
+    try {
+      const next = user.status === 'Activo' ? 'SUSPENDED' : 'ACTIVE';
+      const updated = await setUserStatus(user.id, next);
+      adminUsers = adminUsers.map(item => item.id === user.id
+        ? { ...item, status: updated.status === 'SUSPENDED' ? 'Suspendido' : 'Activo' } : item);
+    } catch (error) { notice = error instanceof Error ? error.message : 'No fue posible actualizar el usuario.'; }
+  }
 </script>
 
 <svelte:head><title>Usuarios administrativos | DulcePack</title></svelte:head>
@@ -18,7 +35,7 @@
           {#each adminUsers as user (user.email)}
             <tr>
               <th scope="row">{user.name}</th><td>{user.email}</td><td>{user.role}</td><td>{user.orders ?? '—'}</td>
-              <td><span class:suspended={user.status === 'Suspendido'} class="status-badge">{user.status}</span></td>
+              <td><span class:suspended={user.status === 'Suspendido'} class="status-badge">{user.status}</span> <button type="button" aria-label={`Cambiar estado de ${user.name}`} onclick={() => toggleStatus(user)}>Cambiar</button></td>
             </tr>
           {/each}
         </tbody>

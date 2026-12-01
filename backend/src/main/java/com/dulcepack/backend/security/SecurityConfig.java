@@ -13,7 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+
 import org.springframework.http.MediaType;
 
 @Configuration
@@ -22,7 +22,6 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
             SessionAuthenticationFilter sessionAuthenticationFilter,
-            CsrfCookieFilter csrfCookieFilter,
             CorsProperties corsProperties,
             SecurityProperties securityProperties) throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -30,22 +29,21 @@ public class SecurityConfig {
         csrfRepository.setCookieCustomizer(cookie -> cookie
                 .secure(securityProperties.secureCookies())
                 .sameSite("Lax"));
-        CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
         http
                 .cors(cors -> cors.configurationSource(request -> {
                     CorsConfiguration configuration = new CorsConfiguration();
                     configuration.setAllowedOrigins(corsProperties.allowedOrigins());
                     configuration.setAllowedMethods(
                             List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-                    configuration.setAllowedHeaders(List.of("Authorization", "Content-Type",
+                    configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key",
                             "X-CSRF-TOKEN", "X-XSRF-TOKEN"));
                     configuration.setAllowCredentials(true);
                     configuration.setMaxAge(3600L);
                     return configuration;
                 }))
                 .csrf(csrf -> csrf
+                        .spa()
                         .csrfTokenRepository(csrfRepository)
-                        .csrfTokenRequestHandler(csrfHandler)
                         .ignoringRequestMatchers("/api/auth/register", "/api/auth/login",
                                 "/api/auth/forgot-password", "/api/auth/reset-password"))
                 .httpBasic(basic -> basic.disable())
@@ -69,8 +67,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/users/**", "/api/orders/**").authenticated()
                         .anyRequest().denyAll())
-                .addFilterBefore(sessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterAfter(csrfCookieFilter, SessionAuthenticationFilter.class);
+                .addFilterBefore(sessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

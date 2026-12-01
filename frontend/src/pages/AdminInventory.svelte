@@ -1,8 +1,22 @@
 <script lang="ts">
   import AdminShell from '../components/AdminShell.svelte';
-  import { inventoryItems, inventoryMetrics } from '../data/admin';
+  import { fetchAdminProducts } from '../lib/api/admin';
 
   let { navigate }: { navigate: (path: string) => void } = $props();
+  let products = $state<{ product: string; available: number; minimum: number; status: string; updatedAt: string }[]>([]);
+  let loadError = $state('');
+  $effect(() => {
+    fetchAdminProducts().then(values => products = values.map(item => ({
+      product: item.name, available: item.stock, minimum: item.minimumStock,
+      status: item.stock <= item.minimumStock ? 'Bajo' : 'Disponible', updatedAt: 'Catálogo real',
+    }))).catch(error => loadError = error.message);
+  });
+  let inventoryMetrics = $derived([
+    { label: 'Unidades disponibles', value: products.reduce((sum, item) => sum + item.available, 0), tone: 'purple' },
+    { label: 'Stock bajo', value: products.filter(item => item.status === 'Bajo').length, tone: 'pink' },
+    { label: 'Sin existencias', value: products.filter(item => item.available === 0).length, tone: 'ink' },
+  ]);
+  let inventoryItems = $derived(products);
 </script>
 
 <svelte:head><title>Inventario administrativo | DulcePack</title></svelte:head>

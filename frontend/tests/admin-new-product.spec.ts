@@ -1,9 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-async function enableAdminSession(page: import('@playwright/test').Page) {
-  await page.addInitScript(() => sessionStorage.setItem('dulcepack-admin-session', 'active'));
-}
+import { API_URL, deleteAdminProduct, enableAdminSession } from './helpers/api';
 
 test('nuevo producto exige una sesión administrativa activa', async ({ page }) => {
   await page.goto('/admin/productos/nuevo');
@@ -19,41 +17,49 @@ test('nuevo producto muestra el formulario con sus valores iniciales exactos', a
   await expect(page.getByRole('heading', { level: 1, name: 'Nuevo producto' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Información del producto' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Imagen del producto' })).toBeVisible();
-  await expect(page.getByLabel('Nombre')).toHaveValue('Pack Fiesta Dulce');
-  await expect(page.getByLabel('Descripción')).toHaveValue('Dulces variados para compartir');
-  await expect(page.getByLabel('Precio')).toHaveValue('189');
-  await expect(page.getByLabel('Stock')).toHaveValue('24');
-  await expect(page.getByLabel('Categoría')).toHaveValue('Paquetes');
-  await expect(page.getByLabel('Etiquetas')).toHaveValue('Fiesta, Compartir, Más vendido');
+  await expect(page.getByLabel('Nombre')).toHaveValue('');
+  await expect(page.getByLabel('Descripción')).toHaveValue('');
+  await expect(page.getByLabel('Precio')).toHaveValue('1');
+  await expect(page.getByLabel('Stock')).toHaveValue('0');
+  await expect(page.getByLabel('Categoría')).toHaveValue('Dulces');
+  await expect(page.getByLabel('Etiquetas')).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Guardar producto' })).toBeVisible();
   await expect(page.getByText('Arrastra una imagen o haz clic para subir')).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveAttribute('accept', 'image/*');
 });
 
-test('nuevo producto limpia la confirmación al editar antes de un envío inválido', async ({ page }) => {
+test('nuevo producto valida y persiste datos reales', async ({ page }) => {
   await enableAdminSession(page);
   await page.goto('/admin/productos/nuevo');
 
+  const name = `Producto E2E ${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  await page.getByLabel('Nombre').fill(name);
+  await page.getByLabel('Descripción').fill('Producto creado por Playwright contra la API real.');
   const price = page.getByLabel('Precio');
-  const saveStatus = page.getByRole('status');
-  await page.getByRole('button', { name: 'Guardar producto' }).click();
-  await expect(saveStatus).toHaveText('Producto guardado en modo demostración. Los cambios no son persistentes.');
-
   await price.fill('0');
-  await expect(saveStatus).toHaveCount(0);
-
   await page.getByRole('button', { name: 'Guardar producto' }).click();
   await expect(price).toHaveJSProperty('validity.valid', false);
-  await expect(saveStatus).toHaveCount(0);
+  await expect(page).toHaveURL(/\/admin\/productos\/nuevo$/);
+
+  let created: { id: string } | undefined;
+  try {
+    await price.fill('125');
+    await page.getByLabel('Stock').fill('12');
+    await page.getByLabel('Categoría').selectOption('Dulces');
+    await page.getByLabel('Etiquetas').fill('E2E, Prueba');
+    await page.getByRole('button', { name: 'Guardar producto' }).click();
+    await expect(page).toHaveURL(/\/admin\/productos$/);
+    const products = await (await page.request.get(`${API_URL}/api/admin/products`)).json();
+    created = products.find((product: { name: string }) => product.name === name);
+    expect(created).toBeTruthy();
+  } finally {
+    if (created) await deleteAdminProduct(page, created.id);
+  }
 });
 
-test('nuevo producto anuncia el nombre de la imagen seleccionada localmente y limpia la confirmación previa', async ({ page }) => {
+test('nuevo producto anuncia el nombre de la imagen seleccionada localmente', async ({ page }) => {
   await enableAdminSession(page);
   await page.goto('/admin/productos/nuevo');
-
-  const saveStatus = page.getByText('Producto guardado en modo demostración. Los cambios no son persistentes.');
-  await page.getByRole('button', { name: 'Guardar producto' }).click();
-  await expect(saveStatus).toBeVisible();
 
   await page.locator('input[type="file"]').setInputFiles({
     name: 'pack-fiesta.png',
@@ -61,11 +67,10 @@ test('nuevo producto anuncia el nombre de la imagen seleccionada localmente y li
     buffer: Buffer.from('imagen de prueba'),
   });
 
-  await expect(saveStatus).toHaveCount(0);
   await expect(page.locator('[aria-label="Archivo seleccionado"]')).toHaveText('pack-fiesta.png');
 });
 
-test('nuevo producto rechaza una selección que no es imagen, limpia el nombre y la confirmación', async ({ page }) => {
+test('nuevo producto rechaza una selección que no es imagen y limpia el nombre', async ({ page }) => {
   await enableAdminSession(page);
   await page.goto('/admin/productos/nuevo');
 
@@ -77,18 +82,12 @@ test('nuevo producto rechaza una selección que no es imagen, limpia el nombre y
   });
   await expect(page.locator('[aria-label="Archivo seleccionado"]')).toHaveText('pack-fiesta.png');
 
-  const saveStatus = page.getByText('Producto guardado en modo demostración. Los cambios no son persistentes.');
-  await page.getByRole('button', { name: 'Guardar producto' }).click();
-  await expect(saveStatus).toBeVisible();
-  await expect(page.getByRole('status')).toHaveCount(1);
-
   await fileInput.setInputFiles({
     name: 'notas.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from('texto de prueba'),
   });
 
-  await expect(saveStatus).toHaveCount(0);
   await expect(page.locator('[aria-label="Archivo seleccionado"]')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveText('Selecciona un archivo de imagen válido.');
 
@@ -102,13 +101,9 @@ test('nuevo producto rechaza una selección que no es imagen, limpia el nombre y
   await expect(page.locator('[aria-label="Archivo seleccionado"]')).toHaveText('pack-recuperado.webp');
 });
 
-test('nuevo producto acepta una imagen arrastrada, anuncia su nombre y limpia la confirmación previa', async ({ page }) => {
+test('nuevo producto acepta una imagen arrastrada y anuncia su nombre', async ({ page }) => {
   await enableAdminSession(page);
   await page.goto('/admin/productos/nuevo');
-
-  const saveStatus = page.getByText('Producto guardado en modo demostración. Los cambios no son persistentes.');
-  await page.getByRole('button', { name: 'Guardar producto' }).click();
-  await expect(saveStatus).toBeVisible();
 
   const uploadZone = page.locator('.upload-zone');
   const dataTransfer = await page.evaluateHandle(() => {
@@ -128,11 +123,10 @@ test('nuevo producto acepta una imagen arrastrada, anuncia su nombre y limpia la
 
   expect(dropPrevented).toBe(true);
   await expect(uploadZone).not.toHaveClass(/is-dragging/);
-  await expect(saveStatus).toHaveCount(0);
   await expect(page.locator('[aria-label="Archivo seleccionado"]')).toHaveText('pack-arrastrado.png');
 });
 
-test('nuevo producto rechaza un archivo arrastrado que no es imagen, limpia el nombre y la confirmación', async ({ page }) => {
+test('nuevo producto rechaza un archivo arrastrado que no es imagen y limpia el nombre', async ({ page }) => {
   await enableAdminSession(page);
   await page.goto('/admin/productos/nuevo');
 
@@ -142,10 +136,6 @@ test('nuevo producto rechaza un archivo arrastrado que no es imagen, limpia el n
     buffer: Buffer.from('imagen de prueba'),
   });
   await expect(page.locator('[aria-label="Archivo seleccionado"]')).toHaveText('pack-fiesta.png');
-
-  const saveStatus = page.getByText('Producto guardado en modo demostración. Los cambios no son persistentes.');
-  await page.getByRole('button', { name: 'Guardar producto' }).click();
-  await expect(saveStatus).toBeVisible();
 
   const uploadZone = page.locator('.upload-zone');
   const dataTransfer = await page.evaluateHandle(() => {
@@ -160,7 +150,6 @@ test('nuevo producto rechaza un archivo arrastrado que no es imagen, limpia el n
   }, dataTransfer);
 
   expect(dropPrevented).toBe(true);
-  await expect(saveStatus).toHaveCount(0);
   await expect(page.locator('[aria-label="Archivo seleccionado"]')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveText('Selecciona un archivo de imagen válido.');
 

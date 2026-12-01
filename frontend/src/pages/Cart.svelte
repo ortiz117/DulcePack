@@ -3,20 +3,22 @@
   import Footer from '../components/Footer.svelte';
   import type { CartItem } from '../types/product';
 
-  let { cart, cartCount, navigate, updateCart, removeFromCart, coupon = $bindable('DULCE50') }: {
+  let { cart, cartCount, subtotal, shipping, discount, total, navigate, updateCart, removeFromCart,
+    applyCouponCode, coupon = $bindable('DULCE50') }: {
     cart: CartItem[];
     cartCount: number;
+    subtotal: number;
+    shipping: number;
+    discount: number;
+    total: number;
     navigate: (path: string) => void;
     updateCart: (productId: string, quantity: number) => void;
     removeFromCart: (productId: string) => void;
+    applyCouponCode: (code: string) => void;
     coupon: string;
   } = $props();
 
   let notice = $state('');
-  let subtotal = $derived(cart.reduce((total, item) => total + item.product.price * item.quantity, 0));
-  let shipping = $derived(cart.length ? 79 : 0);
-  let discount = $derived(coupon.trim().toUpperCase() === 'DULCE50' && cart.length ? 50 : 0);
-  let total = $derived(Math.max(0, subtotal + shipping - discount));
 </script>
 
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -48,7 +50,7 @@
       <aside class="summary" aria-label="Resumen del carrito">
         <h2>Resumen</h2>
         <dl><div><dt>Subtotal</dt><dd>${subtotal}</dd></div><div><dt>Envío</dt><dd>${shipping}</dd></div><div class="discount"><dt>Descuento</dt><dd>−${discount}</dd></div><div class="total"><dt>Total</dt><dd>${total} MXN</dd></div></dl>
-        <label for="coupon">Cupón</label><input id="coupon" bind:value={coupon} />
+        <label for="coupon">Cupón</label><input id="coupon" bind:value={coupon} onchange={() => applyCouponCode(coupon)} />
         <button class="checkout" type="button" onclick={() => navigate('/checkout')}>Continuar al pago</button>
       </aside>
     </div>

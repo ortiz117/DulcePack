@@ -62,6 +62,12 @@ class OrderEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "idempotency_key", length = 100)
+    private String idempotencyKey;
+
+    @Column(name = "request_fingerprint", length = 64)
+    private String requestFingerprint;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItemEntity> items = new ArrayList<>();
 
@@ -77,7 +83,9 @@ class OrderEntity {
         BigDecimal shipping,
         BigDecimal discount,
         BigDecimal total,
-        Instant createdAt
+        Instant createdAt,
+        String idempotencyKey,
+        String requestFingerprint
     ) {
         this.ownerSubject = ownerSubject;
         this.customerName = customerName;
@@ -89,6 +97,8 @@ class OrderEntity {
         this.total = total;
         this.status = OrderStatus.PENDING;
         this.createdAt = createdAt;
+        this.idempotencyKey = idempotencyKey;
+        this.requestFingerprint = requestFingerprint;
     }
 
     void addItem(OrderItemEntity item) {
@@ -155,6 +165,10 @@ class OrderEntity {
 
     Instant getCreatedAt() {
         return createdAt;
+    }
+
+    String getRequestFingerprint() {
+        return requestFingerprint;
     }
 
     List<OrderItemEntity> getItems() {

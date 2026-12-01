@@ -5,13 +5,21 @@
   import Button from '../components/Button.svelte';
   import ProductCard from '../components/ProductCard.svelte';
   import Icon from '../components/Icon.svelte';
-  import { categories, featuredProducts } from '../data/home';
+  import { fetchCategories, searchProducts } from '../lib/api/catalog';
+  import type { Category } from '../types/product';
   import heroImage from '../assets/fiesta-hero.webp';
   import type { CategoryId, Product } from '../types/product';
 
   let { navigate, cartCount, addToCart }: { navigate: (path: string) => void; cartCount: number; addToCart: (product: Product, quantity?: number) => void } = $props();
+  let categories = $state<Category[]>([]);
+  let featuredProducts = $state<Product[]>([]);
+  let loadError = $state('');
+  $effect(() => {
+    fetchCategories().then(value => categories = value).catch(error => loadError = error.message);
+    searchProducts().then(value => featuredProducts = value.slice(0, 4)).catch(error => loadError = error.message);
+  });
 
-  // Estado efímero de esta vista. No crea pedidos ni persiste un carrito real.
+  // Estado efímero de filtros y búsqueda; el carrito se persiste mediante la API.
   let categoryFilter = $state<CategoryId | ''>('');
   let query = $state('');
   let searchOpen = $state(false);
@@ -34,11 +42,11 @@
   }
   let notice = $state('');
   function showPending(view: string) {
-    notice = `${view}: disponible en una próxima vista. Esta demostración solo incluye Inicio.`;
+     notice = `${view}: disponible en una próxima vista.`;
   }
   function addDemoProduct(product: Product) {
     addToCart(product);
-    notice = `Simulación: ${product.name} agregado. Productos en el contador: ${cartCount}. No se ha realizado ninguna compra.`;
+     notice = `${product.name} agregado al carrito.`;
   }
 </script>
 
@@ -49,7 +57,7 @@
   <div id="home-search" class="home-search" hidden={!searchOpen}>
     <label for="favorite-search">Buscar entre favoritos</label>
     <div class="search-row"><input id="favorite-search" bind:this={searchInput} type="search" bind:value={query} placeholder="Prueba con gomitas o chocolate" onkeydown={(event) => { if (event.key === 'Escape') void toggleSearch(); }} /><button type="button" onclick={toggleSearch}>Cerrar búsqueda</button></div>
-    <p>Busca solo en los cuatro productos de demostración de Inicio.</p>
+    <p>Busca entre los productos destacados de Inicio.</p>
   </div>
   <section class="hero" id="promociones" aria-labelledby="hero-title" hidden={searchActive}>
     <div class="hero-copy">

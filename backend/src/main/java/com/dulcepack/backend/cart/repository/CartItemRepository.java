@@ -31,4 +31,11 @@ public interface CartItemRepository extends JpaRepository<CartItemEntity, UUID> 
             + "and item.cart.updatedAt > :cutoff and item.cart.id <> :cartId")
     int reservedQuantityExcluding(@Param("slug") String slug, @Param("now") Instant now,
             @Param("cutoff") Instant cutoff, @Param("cartId") UUID cartId);
+
+    @Query("select coalesce(sum(item.quantity), 0) from CartItemEntity item "
+            + "where item.product.slug = :slug and item.cart.expiresAt > :now "
+            + "and item.cart.updatedAt > :cutoff "
+            + "and (:tokenHash is null or item.cart.tokenHash <> :tokenHash)")
+    int reservedQuantityActive(@Param("slug") String slug, @Param("now") Instant now,
+            @Param("cutoff") Instant cutoff, @Param("tokenHash") String tokenHash);
 }

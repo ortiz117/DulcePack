@@ -1,46 +1,78 @@
 <script lang="ts">
   import AdminShell from '../components/AdminShell.svelte';
-  import { adminProducts } from '../data/admin';
+  import { fetchAdminProducts, createAdminProduct, updateAdminProduct } from '../lib/api/admin';
+  import { fetchProduct } from '../lib/api/catalog';
 
   let { navigate, replaceNavigate, productId }: {
     navigate: (path: string) => void;
     replaceNavigate: (path: string) => void;
     productId?: string;
   } = $props();
-  const product = $derived(productId ? adminProducts.find(item => item.id === productId) : undefined);
+  let product = $state<{ id: string; name: string; description: string; price: number; stock: number; category: string; tags: string[] } | null>(null);
+  let productLoaded = $state(false);
+  $effect(() => {
+    if (!productId) {
+      productLoaded = true;
+      return;
+    }
+    fetchProduct(productId).then(value => product = {
+      id: value.id, name: value.name, description: value.description, price: value.price,
+      stock: value.available ?? 0, category: value.category, tags: value.tags ?? [],
+    }).catch(() => replaceNavigate('/admin/productos')).finally(() => productLoaded = true);
+    fetchAdminProducts().catch(() => {});
+  });
   const isEditing = $derived(Boolean(productId));
   const title = $derived(isEditing ? 'Editar producto' : 'Nuevo producto');
   const initialValues = $derived(product
     ? {
         name: product.name,
-        description: product.id === 'fiesta-dulce' ? 'Dulces variados para compartir' : `Selección demostrativa de ${product.name}`,
+        description: product.description,
         price: product.price,
         stock: product.stock,
-        category: product.category,
-        tags: product.id === 'fiesta-dulce' ? 'Fiesta, Compartir, Más vendido' : `Demo, ${product.category}`,
+        category: product.category.charAt(0).toUpperCase() + product.category.slice(1),
+        tags: product.tags.join(', '),
       }
     : {
-        name: 'Pack Fiesta Dulce',
-        description: 'Dulces variados para compartir',
-        price: 189,
-        stock: 24,
-        category: 'Paquetes',
-        tags: 'Fiesta, Compartir, Más vendido',
+        name: '',
+        description: '',
+        price: 1,
+        stock: 0,
+        category: 'Dulces',
+        tags: '',
       });
   let status = $state('');
   let fileName = $state('');
   let imageError = $state('');
   let isDragging = $state(false);
+  let selectedFile = $state<File | null>(null);
 
   $effect(() => {
-    if (isEditing && !product) replaceNavigate('/admin/productos');
+    if (isEditing && productLoaded && !product) replaceNavigate('/admin/productos');
   });
 
-  function saveProduct(event: SubmitEvent) {
+  async function saveProduct(event: SubmitEvent) {
     event.preventDefault();
-    status = isEditing
-      ? 'Cambios guardados en modo demostración. Los cambios no son persistentes.'
-      : 'Producto guardado en modo demostración. Los cambios no son persistentes.';
+    const form = event.currentTarget as HTMLFormElement;
+    const values = new FormData(form);
+    const body = new FormData();
+    body.append('product', new Blob([JSON.stringify({
+      name: values.get('name'),
+      description: values.get('description'),
+      price: Number(values.get('price')),
+      stock: Number(values.get('stock')),
+      minimumStock: 0,
+      category: values.get('category'),
+      tags: String(values.get('tags') ?? '').split(',').map(tag => tag.trim()).filter(Boolean),
+    })], { type: 'application/json' }));
+    if (selectedFile) body.append('image', selectedFile);
+    try {
+      if (isEditing && productId) await updateAdminProduct(productId, body);
+      else await createAdminProduct(body);
+      status = 'Producto guardado correctamente.';
+      navigate('/admin/productos');
+    } catch (error) {
+      status = error instanceof Error ? error.message : 'No fue posible guardar el producto.';
+    }
   }
 
   function clearStatus() {
@@ -57,6 +89,7 @@
     }
 
     fileName = file?.name ?? '';
+    selectedFile = file ?? null;
     imageError = '';
   }
 
@@ -87,6 +120,7 @@
     }
 
     fileName = file?.name ?? '';
+    selectedFile = file ?? null;
     imageError = '';
   }
 </script>
@@ -97,7 +131,7 @@
   <div class="product-layout">
     <section class="product-form-card" aria-labelledby="product-information-title">
       <h2 id="product-information-title">Información del producto</h2>
-      <form onsubmit={saveProduct} oninput={clearStatus}>
+      <form onsubmit={saveProduct} oninput={clearStatus} aria-labelledby="product-information-title">
         <label>Nombre<input name="name" value={initialValues.name} required /></label>
         <label>Descripción<textarea name="description" required>{initialValues.description}</textarea></label>
         <div class="field-row">
@@ -111,7 +145,7 @@
             <option>Botanas</option>
           </select>
         </label>
-        <label>Etiquetas<input name="tags" value={initialValues.tags} required /></label>
+        <label>Etiquetas<input name="tags" value={initialValues.tags} /></label>
         <button type="submit">{isEditing ? 'Guardar cambios' : 'Guardar producto'}</button>
       </form>
       {#if status}<p class="save-status" role="status">{status}</p>{/if}

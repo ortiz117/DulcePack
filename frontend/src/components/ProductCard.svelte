@@ -14,7 +14,7 @@
   </a>
   <p class="description">{product.description}</p>
   <p class="price">${product.price} <span>MXN</span></p>
-  <Button label={`Agregar ${product.name} al carrito de demostración`} onclick={() => onadd(product)}><span class="desktop-name">Agregar al carrito</span><span class="mobile-name">Agregar</span></Button>
+  <Button label={`Agregar ${product.name} al carrito`} onclick={() => onadd(product)}><span class="desktop-name">Agregar al carrito</span><span class="mobile-name">Agregar</span></Button>
 </article>
 
 <style>

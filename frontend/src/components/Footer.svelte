@@ -7,7 +7,7 @@
   <div><h2>Tienda</h2><a href="/catalogo">Catálogo</a><a href="/#favoritos">Favoritos</a><a href="/#categorias">Categorías</a></div>
   <div><h2>Tu compra</h2><a href="/carrito">Carrito</a><a href="/iniciar-sesion">Iniciar sesión</a></div>
   <div><h2>Administración</h2><a href="/admin">Administración</a><p>Gestiona productos, inventario, pedidos y usuarios.</p></div>
-  <p class="demo-note">Modo demostración · Productos y precios de ejemplo. Sin compras ni pagos reales. El contador se reinicia al recargar.</p>
+  <p class="demo-note">Catálogo y pedidos conectados a DulcePack. El pago con tarjeta continúa en modo demostración y no genera cargos reales.</p>
 </footer>
 
 <style>
