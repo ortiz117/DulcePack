@@ -19,7 +19,7 @@
     searchProducts().then(value => featuredProducts = value.slice(0, 4)).catch(error => loadError = error.message);
   });
 
-  // Estado efímero de esta vista. No crea pedidos ni persiste un carrito real.
+  // Estado efímero de filtros y búsqueda; el carrito se persiste mediante la API.
   let categoryFilter = $state<CategoryId | ''>('');
   let query = $state('');
   let searchOpen = $state(false);
@@ -57,7 +57,7 @@
   <div id="home-search" class="home-search" hidden={!searchOpen}>
     <label for="favorite-search">Buscar entre favoritos</label>
     <div class="search-row"><input id="favorite-search" bind:this={searchInput} type="search" bind:value={query} placeholder="Prueba con gomitas o chocolate" onkeydown={(event) => { if (event.key === 'Escape') void toggleSearch(); }} /><button type="button" onclick={toggleSearch}>Cerrar búsqueda</button></div>
-    <p>Busca solo en los cuatro productos de demostración de Inicio.</p>
+    <p>Busca entre los productos destacados de Inicio.</p>
   </div>
   <section class="hero" id="promociones" aria-labelledby="hero-title" hidden={searchActive}>
     <div class="hero-copy">

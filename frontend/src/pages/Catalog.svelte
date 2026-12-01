@@ -56,7 +56,7 @@
 
   function addProduct(product: Product) {
     addToCart(product);
-    notice = `${product.name} agregado al carrito de demostración.`;
+    notice = `${product.name} agregado al carrito.`;
   }
 
   function openProduct(product: Product) {

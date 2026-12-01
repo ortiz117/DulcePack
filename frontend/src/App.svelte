@@ -94,7 +94,11 @@
     user = value;
     sessionStorage.setItem('dulcepack-user-name', value.displayName.split(/\s+/)[0]);
     if (isProtectedAdminPath(path) && value.role !== 'ADMIN') updatePath('/admin', { replace: true });
-  }).catch(() => { user = null; });
+  }).catch(() => {
+    user = null;
+    sessionStorage.removeItem('dulcepack-admin-session');
+    if (isProtectedAdminPath(path)) updatePath('/admin', { replace: true });
+  });
 
   async function addToCart(product: Product, quantity = 1) {
     try {
@@ -167,10 +171,15 @@
   }
 
   function updatePath(nextPath: string, options: NavigationOptions = {}) {
-    const allowedPath = resolvePath(nextPath);
-    if (allowedPath !== window.location.pathname) {
-      if (options.replace) history.replaceState({}, '', allowedPath);
-      else history.pushState({}, '', allowedPath);
+    const target = new URL(nextPath, window.location.origin);
+    const allowedPath = resolvePath(target.pathname);
+    const targetLocation = allowedPath === target.pathname
+      ? `${allowedPath}${target.search}${target.hash}`
+      : allowedPath;
+    const currentLocation = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (targetLocation !== currentLocation) {
+      if (options.replace) history.replaceState({}, '', targetLocation);
+      else history.pushState({}, '', targetLocation);
     }
     path = allowedPath;
     window.scrollTo({ top: 0, behavior: 'instant' });

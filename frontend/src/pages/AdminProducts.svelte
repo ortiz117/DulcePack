@@ -1,21 +1,26 @@
 <script lang="ts">
   import AdminShell from '../components/AdminShell.svelte';
   import { fetchAdminProducts } from '../lib/api/admin';
+  import type { AdminProduct } from '../lib/api/admin';
 
   let { navigate }: { navigate: (path: string) => void } = $props();
   let query = $state('');
   let adminProducts = $state<{ id: string; name: string; category: string; price: number; stock: number; status: string }[]>([]);
   let loadError = $state('');
+
   $effect(() => {
     fetchAdminProducts()
-      .then(values => adminProducts = values.map(product => ({
-        id: product.id, name: product.name,
-        category: product.category.charAt(0).toUpperCase() + product.category.slice(1),
-        price: product.price, stock: product.stock,
-        status: product.status === 'LOW' ? 'Bajo' : product.status === 'OUT_OF_STOCK' ? 'Agotado' : 'Activo',
-      })))
+      .then((values: AdminProduct[]) => {
+        adminProducts = values.map(product => ({
+          id: product.id, name: product.name,
+          category: product.category.charAt(0).toUpperCase() + product.category.slice(1),
+          price: product.price, stock: product.stock,
+          status: product.status === 'LOW' ? 'Bajo' : product.status === 'OUT_OF_STOCK' ? 'Agotado' : 'Activo',
+        }));
+      })
       .catch(error => loadError = error.message);
   });
+
   let filteredProducts = $derived(adminProducts.filter(product => product.name.toLocaleLowerCase('es-MX').includes(query.trim().toLocaleLowerCase('es-MX'))));
 </script>
 

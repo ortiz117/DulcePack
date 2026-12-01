@@ -13,10 +13,15 @@ function csrfHeader(): Record<string, string> {
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return requestWithRetry<T>(path, init, false);
+}
+
+async function requestWithRetry<T>(path: string, init: RequestInit, hasRetried: boolean): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase();
   const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
   const headers: Record<string, string> = {
-    ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(init.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
     ...(isMutation ? csrfHeader() : {}),
     ...((init.headers ?? {}) as Record<string, string>),
   };
@@ -25,6 +30,19 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     headers,
     credentials: 'include',
   });
+  if (response.status === 401 && !hasRetried && path !== '/api/auth/refresh' && path !== '/api/auth/login') {
+    const hasRefreshCookie = document.cookie.split(';').some(cookie => cookie.trim().startsWith('DP_REFRESH='));
+    if (!hasRefreshCookie) {
+      const error = new ApiError(response.status, 'UNAUTHORIZED', 'Authentication is required');
+      throw error;
+    }
+    const refreshed = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: csrfHeader(),
+    });
+    if (refreshed.ok) return requestWithRetry<T>(path, init, true);
+  }
   if (!response.ok) {
     let code = `HTTP_${response.status}`;
     let message = `Error ${response.status}`;

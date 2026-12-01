@@ -37,7 +37,7 @@
         description: '',
         price: 1,
         stock: 0,
-        category: 'dulces',
+        category: 'Dulces',
         tags: '',
       });
   let status = $state('');
@@ -131,7 +131,7 @@
   <div class="product-layout">
     <section class="product-form-card" aria-labelledby="product-information-title">
       <h2 id="product-information-title">Información del producto</h2>
-      <form onsubmit={saveProduct} oninput={clearStatus}>
+      <form onsubmit={saveProduct} oninput={clearStatus} aria-labelledby="product-information-title">
         <label>Nombre<input name="name" value={initialValues.name} required /></label>
         <label>Descripción<textarea name="description" required>{initialValues.description}</textarea></label>
         <div class="field-row">
@@ -145,7 +145,7 @@
             <option>Botanas</option>
           </select>
         </label>
-        <label>Etiquetas<input name="tags" value={initialValues.tags} required /></label>
+        <label>Etiquetas<input name="tags" value={initialValues.tags} /></label>
         <button type="submit">{isEditing ? 'Guardar cambios' : 'Guardar producto'}</button>
       </form>
       {#if status}<p class="save-status" role="status">{status}</p>{/if}
