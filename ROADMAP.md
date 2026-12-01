@@ -12,9 +12,9 @@ Integración autorizada: hasta `develop`; `main` permanece prohibida.
 | B — Autenticación y sesiones | Completado | 10 pruebas Maven y 19 Playwright aprobadas; logout real y guardas administrativas verificadas contra backend. |
 | C — Pedidos e inventario | Completado | 56 pruebas Maven, incluidas PostgreSQL/concurrencia/migraciones, y 4 Playwright aprobadas. |
 | D — Funcionalidades restantes | Completado | Recuperación de contraseña y usuarios: 6 Maven; pedidos/usuarios administrativos: 10 Playwright aprobadas. |
-| E — Pruebas integrales | Pendiente | Entorno PostgreSQL E2E aislado disponible localmente; todavía no se ejecutó la suite completa actual. |
-| F — Auditoría definitiva | Pendiente | Revisión independiente y análisis final del diff pendientes de las verificaciones integrales. |
-| G — Integración a develop | Pendiente | Solo después de completar y repetir verificaciones. |
+| E — Pruebas integrales | Completado | Maven `clean verify`: 108/108; frontend check/build aprobados; Playwright completo: 122 aprobadas y 4 omitidas condicionales. |
+| F — Auditoría definitiva | En progreso | Auditoría manual del diff completada; no se detectaron secretos ni llamadas peligrosas; pendiente revisión independiente de modelos. |
+| G — Integración a develop | Pendiente autorización | Rama publicada en `origin/fix/estabilizacion-final` en `f0dd95d`; requiere verificación final y autorización. |
 | H — Integración a main | Prohibida | Requiere autorización expresa posterior. |
 
 ## Recuperación y diagnóstico inicial

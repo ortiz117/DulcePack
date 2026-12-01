@@ -59,14 +59,14 @@ Correcciones verificadas:
 
 ## Pendientes inmediatos
 
-1. Detener temporalmente el backend E2E y ejecutar Maven `clean verify`.
-2. Reiniciar el backend real y ejecutar `npm run check`, `npm run build` y Playwright completo desktop/mobile.
-3. Auditar el diff completo, seguridad, configuración de producción y defectos D1–D6 recuperables.
-4. Crear commits descriptivos, publicar la rama e integrar exclusivamente a `develop` si todo queda verde.
-5. Repetir verificaciones desde `develop` y publicar `develop`.
-6. No modificar `main` sin autorización expresa.
+1. Revisar independientemente el diff y la configuración de producción antes de la integración.
+2. Integrar únicamente a `develop` tras autorización y repetir las verificaciones completas desde `develop`.
+3. Publicar `develop` si todas las verificaciones quedan satisfactorias.
+4. No modificar `main` sin autorización expresa.
 
 ## Delegación
 
-- Una revisión Cloudflare fue interrumpida y otra agotó su cuota gratuita con HTTP 429; sus salidas parciales no se usan como evidencia.
+- `programador` y `programador2` superaron la prueba de disponibilidad.
+- `auditor` y `pruebas` fallaron por cuota o interrupción; no se usan como evidencia.
+- `depurador` y `auxiliar` no se usaron en esta sesión.
 - Las decisiones, cambios, commits, pushes e integración permanecen bajo control del agente principal.
