@@ -50,7 +50,16 @@
           <label>Correo electrónico<input type="email" required autocomplete="email" bind:value={email} placeholder="nombre@correo.com" /></label>
         {/if}
         {#if mode !== 'request'}
-          <label>Contraseña<input type="password" required minlength="8" autocomplete={mode === 'login' ? 'current-password' : 'new-password'} bind:value={password} placeholder="Mínimo 8 caracteres" /></label>
+          <label>Contraseña<input
+            type="password"
+            required
+            minlength={mode === 'reset' ? 12 : undefined}
+            maxlength={mode === 'reset' ? 72 : undefined}
+            pattern={mode === 'reset' ? '(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{12,72}' : undefined}
+            autocomplete={mode === 'login' ? 'current-password' : 'new-password'}
+            bind:value={password}
+            placeholder={mode === 'reset' ? '12-72 caracteres con mayúscula, minúscula, número y especial' : 'Tu contraseña'}
+          /></label>
         {/if}
         {#if mode === 'login'}
           <button class="link forgot" type="button" onclick={() => navigate('/recuperar')}>¿Olvidaste tu contraseña?</button>

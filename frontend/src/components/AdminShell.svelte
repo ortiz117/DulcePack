@@ -1,7 +1,6 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { getContext, type Snippet } from 'svelte';
   import { adminSections } from '../data/admin';
-  import { logout as logoutRequest } from '../lib/api/auth';
   import Toast from './Toast.svelte';
 
   let {
@@ -19,7 +18,7 @@
   let menuOpen = $state(false);
   let notice = $state('');
   let noticeType = $state<'error' | 'info'>('info');
-  let loggingOut = $state(false);
+  const logout = getContext<() => Promise<void>>('dulcepack-logout');
 
   const routes: Partial<Record<(typeof adminSections)[number], string>> = {
     Resumen: '/admin/dashboard',
@@ -39,20 +38,6 @@
     menuOpen = false;
   }
 
-  async function logout() {
-    if (loggingOut) return;
-    loggingOut = true;
-    try {
-      await logoutRequest();
-      sessionStorage.removeItem('dulcepack-admin-session');
-      navigate('/admin');
-    } catch (error) {
-      noticeType = 'error';
-      notice = 'No fue posible cerrar la sesión. Inténtalo de nuevo.';
-    } finally {
-      loggingOut = false;
-    }
-  }
 </script>
 
 <div class="admin-shell">
@@ -71,7 +56,8 @@
         <button class:active={section === active} type="button" aria-current={section === active ? 'page' : undefined} onclick={() => openSection(section)}>{section}</button>
       {/each}
     </nav>
-    <button class="logout" type="button" onclick={logout} disabled={loggingOut}>{loggingOut ? 'Cerrando…' : 'Cerrar sesión'}</button>
+    <button class="storefront" type="button" onclick={() => navigate('/')}>Ir a la tienda</button>
+    <button class="logout" type="button" onclick={logout}>Cerrar sesión</button>
   </aside>
 
   <main class="admin-main">
@@ -120,7 +106,7 @@
   .sidebar-head p { margin: 7px 0 0; font-size: 13px; }
   .close-menu { display: none; }
   nav { display: grid; gap: 10px; }
-  nav button, .logout {
+  nav button, .storefront, .logout {
     min-height: 48px;
     padding: 0 14px;
     border: 0;
@@ -131,9 +117,9 @@
     text-align: left;
     transition: background .16s ease, color .16s ease, transform .16s ease;
   }
-  nav button:hover, .logout:hover { background: rgba(255,255,255,.12); transform: translateX(2px); }
+  nav button:hover, .storefront:hover, .logout:hover { background: rgba(255,255,255,.12); transform: translateX(2px); }
   nav button.active { color: var(--ink); background: var(--yellow); }
-  .logout { margin-top: auto; }
+  .storefront { margin-top: auto; }
   .admin-main { min-width: 0; }
   .topbar {
     min-height: 72px;

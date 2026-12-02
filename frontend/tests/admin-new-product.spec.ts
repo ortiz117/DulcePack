@@ -6,8 +6,8 @@ import { API_URL, deleteAdminProduct, enableAdminSession } from './helpers/api';
 test('nuevo producto exige una sesión administrativa activa', async ({ page }) => {
   await page.goto('/admin/productos/nuevo');
 
-  await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
+  await expect(page).toHaveURL(/\/iniciar-sesion$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Bienvenido de nuevo' })).toBeVisible();
 });
 
 test('nuevo producto muestra el formulario con sus valores iniciales exactos', async ({ page }) => {

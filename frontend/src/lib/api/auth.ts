@@ -41,7 +41,7 @@ export function forgotPassword(email: string): Promise<void> {
 export function resetPassword(token: string, password: string): Promise<void> {
   return apiRequest<void>('/api/auth/reset-password', {
     method: 'POST',
-    body: JSON.stringify({ token, password }),
+    body: JSON.stringify({ token, newPassword: password }),
   });
 }
 

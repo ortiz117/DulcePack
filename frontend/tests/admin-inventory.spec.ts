@@ -6,8 +6,8 @@ import { enableAdminSession } from './helpers/api';
 
 test('inventario exige sesión y se abre desde la navegación administrativa', async ({ page, isMobile }) => {
   await page.goto('/admin/inventario');
-  await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
+  await expect(page).toHaveURL(/\/iniciar-sesion$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Bienvenido de nuevo' })).toBeVisible();
 
   await enableAdminSession(page);
   await page.goto('/admin/productos');

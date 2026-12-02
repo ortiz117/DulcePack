@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { getContext } from 'svelte';
   import Brand from './Brand.svelte';
   import Icon from './Icon.svelte';
-   import { logout as logoutRequest } from '../lib/api/auth';
   let { cartCount = 0, onpending, oncatalog, oncart, onsearch, searchOpen, active = 'inicio', searchControls = 'home-search' }: {
     cartCount?: number;
     onpending: (view: string) => void;
@@ -13,6 +13,7 @@
     searchControls?: string;
   } = $props();
   let accountName = $state<string | null>(sessionStorage.getItem('dulcepack-user-name'));
+  const logoutSession = getContext<() => Promise<void>>('dulcepack-logout');
 
   function openAccount() {
     history.pushState({}, '', '/iniciar-sesion');
@@ -20,12 +21,8 @@
   }
 
   async function logout() {
-     try {
-       await logoutRequest();
-     } finally {
-       sessionStorage.removeItem('dulcepack-user-name');
-       accountName = null;
-     }
+    await logoutSession();
+    accountName = null;
   }
 </script>
 
@@ -38,7 +35,11 @@
   </nav>
   <div class="header-actions">
      <button id="search-trigger" class="search" type="button" aria-label="Buscar antojos" aria-expanded={searchOpen} aria-controls={searchControls} onclick={onsearch}><Icon name="search" /><span>Buscar antojos</span></button>
-     <button class="account" type="button" aria-label={accountName ? `Cuenta de ${accountName}` : 'Mi cuenta'} onclick={openAccount}><span>{accountName ?? 'Mi cuenta'}</span><Icon name="user" /></button>
+     {#if accountName}
+       <span class="account account-name" aria-label={`Cuenta de ${accountName}`}><span>{accountName}</span><Icon name="user" /></span>
+     {:else}
+       <button class="account" type="button" aria-label="Mi cuenta" onclick={openAccount}><span>Mi cuenta</span><Icon name="user" /></button>
+     {/if}
      {#if accountName}<button class="logout" type="button" onclick={logout}>Cerrar sesión</button>{/if}
      <button class="cart" type="button" onclick={() => oncart ? oncart() : onpending('Carrito')} aria-label={`Carrito: ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`}><Icon name="cart" /><span class="cart-count">{cartCount}</span></button>
   </div>
@@ -49,6 +50,7 @@
 
   nav { display: flex; align-items: center; gap: 24px; }
   nav a, nav button, .account { color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .account-name { display: flex; align-items: center; min-height: 44px; }
   nav a[aria-current], nav button[aria-current] { color: var(--purple); }
   .header-actions { display: flex; align-items: center; gap: 20px; margin-left: auto; }
   button { border: 0; background: none; padding: 8px 0; min-height: 44px; }

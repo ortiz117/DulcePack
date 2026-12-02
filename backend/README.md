@@ -48,7 +48,7 @@ export MAIL_PASSWORD='secreto-local'
 export MAIL_SMTP_AUTH=true
 export MAIL_STARTTLS=true
 export MAIL_FROM=no-reply@example.com
-export PASSWORD_RESET_BASE_URL=https://app.example.com/reset-password
+export PASSWORD_RESET_BASE_URL=https://app.example.com/recuperar
 ```
 
 ## Endpoints de identidad
@@ -89,7 +89,7 @@ El campo `minimumStock` de `product` es opcional y permite publicar umbrales de 
 
 Clientes autenticados:
 
-- `POST /api/orders` — crea un pedido con `productId`, `quantity` y cupón opcional; importes y envío se calculan en el servidor.
+- `POST /api/orders` — crea un pedido desde el carrito real. Requiere autenticación, cookie `DP_CART`, encabezado `Idempotency-Key` y los datos `customerName`, `email` y `deliveryAddress`; productos, cantidades, precios, descuentos y envío se resuelven en el servidor.
 - `GET /api/orders/{code}` — consulta un pedido propio mediante códigos `DP-000001` de seis o más dígitos.
 
 Administrativos (requieren rol `ADMIN`):
@@ -122,9 +122,11 @@ El carrito pertenece a la cookie, no a la sesión: iniciar sesión con artículo
 
 ### Inventario y reservas
 
-Agregar artículos **no descuenta** `product_inventory.available`; solo lectura con bloqueo pesimista. La disponibilidad pública se calcula como `available - sum(cantidades de otros carritos con reserva vigente)`, donde una reserva está vigente si el carrito no ha caducado (7 días) **y** tuvo actividad en los últimos 30 minutos (`CART_RESERVATION_MINUTES`). El carrito propio se excluye de la suma y se valida con su cantidad final, de modo que reagregar artículos a una reserva caducada nunca sobreasigna stock. Caducidad del carrito (7 días) y duración de la reserva (30 min) son conceptos distintos: un carrito olvidado conserva sus artículos para el usuario, pero deja de bloquear existencias de terceros. Aplicar o retirar un cupón no renueva la ventana de reserva; solo las mutaciones de artículos la renuevan. El barrido horario elimina los carritos caducados. Todas las mutaciones del carrito están limitadas por origen (`MAX_CART_REQUESTS=300` por hora) para impedir la creación masiva de carritos y el abuso de reservas. En despliegues detrás de reverse proxy se debe activar `TRUST_FORWARDED_FOR=true` y configurar el proxy para **sobrescribir** `X-Forwarded-For` con la IP real del cliente (primera posición), descartando el valor enviado por el cliente; el resolvedor acepta únicamente direcciones IP y, ante un valor ausente o inválido, usa la dirección TCP de la conexión, que es segura pero agrupa a los clientes tras el mismo proxy en un único cubo. La futura creación de pedidos deberá convertir la reserva vigente en compromiso real dentro de la misma transacción que descuenta el inventario; este módulo no crea pedidos.
+Agregar artículos **no descuenta** `product_inventory.available`; crea una reserva temporal. La disponibilidad pública se calcula como `available - sum(cantidades de otros carritos con reserva vigente)`, donde una reserva está vigente si el carrito no ha caducado (7 días) **y** tuvo actividad en los últimos 30 minutos (`CART_RESERVATION_MINUTES`). El carrito propio se excluye de la suma y se valida con su cantidad final. Aplicar o retirar un cupón no renueva la ventana de reserva; solo las mutaciones de artículos la renuevan. El barrido horario elimina los carritos caducados.
 
-El adaptador `frontend/src/lib/api/cart.ts` queda preparado para la futura conexión: la interfaz actual sigue funcionando con datos mock y calcula el descuento de 50 MXN como constante de demostración, mientras que la regla canónica y los importes los calcula `CartService`. No se cableó la API en la UI porque el proyecto no define aún el punto de activación ni el manejo de estados de carga/error en las pantallas.
+Al crear un pedido, `OrderService` bloquea el carrito y los productos en orden estable, vuelve a validar las existencias, descuenta el inventario, guarda una instantánea de los artículos y vacía el carrito dentro de la transacción. La idempotencia se limita por propietario y fingerprint: repetir la misma clave con el mismo contenido devuelve el pedido existente; reutilizarla con datos distintos se rechaza.
+
+El frontend consume este contrato mediante `frontend/src/lib/api/cart.ts` y `frontend/src/lib/api/orders.ts`; los importes mostrados proceden del servidor.
 
 Las mutaciones requieren CSRF. La creación de pedidos pertenece al módulo de pedidos.
 

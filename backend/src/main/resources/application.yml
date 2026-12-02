@@ -48,7 +48,7 @@ app:
   mail:
     enabled: ${MAIL_ENABLED:false}
     from: ${MAIL_FROM:no-reply@dulcepack.local}
-    reset-base-url: ${PASSWORD_RESET_BASE_URL:http://localhost:5173/reset-password}
+    reset-base-url: ${PASSWORD_RESET_BASE_URL:http://localhost:5173/recuperar}
   bootstrap-admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

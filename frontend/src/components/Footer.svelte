@@ -6,12 +6,11 @@
   <div class="footer-brand"><Brand href="/" size="footer" /><p>Una tienda digital donde los antojos encuentran su lugar.</p></div>
   <div><h2>Tienda</h2><a href="/catalogo">Catálogo</a><a href="/#favoritos">Favoritos</a><a href="/#categorias">Categorías</a></div>
   <div><h2>Tu compra</h2><a href="/carrito">Carrito</a><a href="/iniciar-sesion">Iniciar sesión</a></div>
-  <div><h2>Administración</h2><a href="/admin">Administración</a><p>Gestiona productos, inventario, pedidos y usuarios.</p></div>
   <p class="demo-note">Catálogo y pedidos conectados a DulcePack. El pago con tarjeta continúa en modo demostración y no genera cargos reales.</p>
 </footer>
 
 <style>
-  .site-footer { margin-top: 32px; margin-bottom: 24px; padding: 36px 48px 24px; display: grid; grid-template-columns: 1.7fr 1fr 1fr 1fr; gap: 28px; background: var(--purple); border-radius: 20px; color: white; }
+  .site-footer { margin-top: 32px; margin-bottom: 24px; padding: 36px 48px 24px; display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 28px; background: var(--purple); border-radius: 20px; color: white; }
 
   h2 { font: 500 18px 'Fredoka Variable', sans-serif; margin: 0 0 12px; }
   p, a { color: inherit; font-size: 14px; line-height: 1.6; }

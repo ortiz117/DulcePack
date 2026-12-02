@@ -24,12 +24,14 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 async function requestWithRetry<T>(path: string, init: RequestInit, hasRetried: boolean): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase();
   const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  const headers = new Headers(init.headers);
   const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
-  const headers: Record<string, string> = {
-    ...(init.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
-    ...(isMutation ? csrfHeader() : {}),
-    ...((init.headers ?? {}) as Record<string, string>),
-  };
+  if (init.body && !isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (isMutation) {
+    for (const [name, value] of Object.entries(csrfHeader())) headers.set(name, value);
+  }
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers,

@@ -6,8 +6,8 @@ import { enableAdminSession } from './helpers/api';
 
 test('productos administrativos exige una sesión activa', async ({ page }) => {
   await page.goto('/admin/productos');
-  await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
+  await expect(page).toHaveURL(/\/iniciar-sesion$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Bienvenido de nuevo' })).toBeVisible();
 });
 
 test('productos muestra el listado real y permite buscar por nombre', async ({ page }) => {
