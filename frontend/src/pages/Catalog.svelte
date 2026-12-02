@@ -3,6 +3,7 @@
   import Header from '../components/Header.svelte';
   import Footer from '../components/Footer.svelte';
   import ProductCard from '../components/ProductCard.svelte';
+  import Toast from '../components/Toast.svelte';
   import { searchProducts } from '../lib/api/catalog';
   import type { Product } from '../types/product';
 
@@ -56,7 +57,6 @@
 
   function addProduct(product: Product) {
     addToCart(product);
-    notice = `${product.name} agregado al carrito.`;
   }
 
   function openProduct(product: Product) {
@@ -122,7 +122,7 @@
   </div>
 </main>
 <Footer />
-{#if notice}<div class="notice" role="status">{notice}</div>{/if}
+{#if notice}<Toast message={notice} type="info" onclose={() => notice = ''} />{/if}
 
 <style>
   .catalog-heading { margin: 34px 0 28px; }
@@ -146,7 +146,7 @@
   .product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
   .product-grid.search-results { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 320px)); }
   .empty { grid-column: 1 / -1; padding: 48px 20px; border: 1px dashed var(--purple); border-radius: 16px; text-align: center; }
-  .notice { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 14px 20px; border-radius: 14px; background: var(--ink); color: white; z-index: 20; }
+
   @media (max-width: 900px) { .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 600px) {
     .catalog-heading { margin: 24px 0 20px; }
