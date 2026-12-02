@@ -85,6 +85,42 @@ test('el panel administrativo permite volver a la tienda del cliente', async ({ 
   await expect(page.getByRole('heading', { level: 1, name: /Antojos para/i })).toBeVisible();
 });
 
+test('un administrador puede volver al panel desde la tienda', async ({ page }) => {
+  await mockBaseApi(page);
+  await page.goto('/');
+
+  const adminButton = page.getByRole('button', { name: 'Volver al panel administrativo' });
+  await expect(adminButton).toBeVisible();
+  await adminButton.click();
+
+  await expect(page).toHaveURL(/\/admin\/dashboard$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible();
+});
+
+test('un cliente no ve el acceso al panel administrativo', async ({ page }) => {
+  await mockBaseApi(page, { currentUser: clientUser });
+  await page.goto('/');
+
+  await expect(page.getByRole('button', { name: 'Volver al panel administrativo' })).toHaveCount(0);
+});
+
+test('el acceso administrativo cabe en la tienda a tamaño tableta', async ({ page }) => {
+  await page.setViewportSize({ width: 772, height: 433 });
+  await mockBaseApi(page);
+  await page.goto('/');
+
+  await expect(page.getByRole('button', { name: 'Volver al panel administrativo' })).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    document.body.style.minHeight = '2000px';
+  });
+  await expect.poll(() => page.evaluate(() => {
+    const header = document.querySelector('.site-header')?.getBoundingClientRect();
+    const actions = document.querySelector('.header-actions')?.getBoundingClientRect();
+    return Boolean(header && actions && actions.right <= header.right && document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  })).toBe(true);
+});
+
 test('el nombre del cliente es informativo y solo el botón explícito cierra sesión', async ({ page }) => {
   await mockBaseApi(page);
   await page.addInitScript(() => sessionStorage.setItem('dulcepack-user-name', 'Julia'));
@@ -142,10 +178,11 @@ test('cerrar sesión desde una sección administrativa invalida la sesión compl
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dulcepack-user-name'))).toBeNull();
 });
 
-test('cerrar sesión en la tienda tras salir del panel elimina también el acceso administrativo', async ({ page }) => {
+test('cerrar sesión en la tienda tras salir del panel elimina también el acceso administrativo', async ({ page, isMobile }) => {
   let logoutCalls = 0;
   await mockBaseApi(page, { onLogout: () => { logoutCalls += 1; } });
   await page.goto('/admin/dashboard');
+  if (isMobile) await page.getByRole('button', { name: 'Abrir menú administrativo' }).click();
   await page.getByRole('button', { name: 'Ir a la tienda' }).click();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
 

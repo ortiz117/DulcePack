@@ -50,7 +50,7 @@ test('productos administrativos conservan el boundary multipart generado por el 
   await page.getByLabel('Nombre').fill('Nuevo producto');
   await page.getByLabel('Descripción').fill('Descripción');
   await page.getByLabel('Precio').fill('25');
-  await page.getByLabel('Stock').fill('3');
+  await page.getByLabel('Stock', { exact: true }).fill('3');
   await page.getByLabel('Categoría').selectOption({ label: 'Dulces' });
   await page.getByLabel('Etiquetas').fill('Nuevo');
   await page.getByRole('button', { name: 'Guardar producto' }).click();

@@ -22,7 +22,7 @@ test('Mi cuenta abre el inicio de sesión y permite entrar con una cuenta real',
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  if (!isMobile) await expect(page.getByRole('button', { name: 'Cuenta de Cliente' })).toBeVisible();
+  if (!isMobile) await expect(page.getByLabel('Cuenta de Cliente')).toBeVisible();
 });
 
 test('una sesión de cliente se puede cerrar desde la cabecera', async ({ page }) => {
@@ -48,7 +48,7 @@ test('una sesión conocida se renueva cuando expira la cookie de acceso', async 
 
   await page.reload();
 
-  if (!isMobile) await expect(page.getByRole('button', { name: 'Cuenta de Cliente' })).toBeVisible();
+  if (!isMobile) await expect(page.getByLabel('Cuenta de Cliente')).toBeVisible();
   const me = await page.request.get(`${API_URL}/api/users/me`);
   expect(me.ok()).toBeTruthy();
 });
@@ -232,7 +232,7 @@ test('el registro valida la confirmación de contraseña y crea una sesión real
   await page.getByLabel('Confirmar contraseña').fill(CLIENT_PASSWORD);
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
   await expect(page).toHaveURL(/\/$/);
-  if (!isMobile) await expect(page.getByRole('button', { name: 'Cuenta de Julia' })).toBeVisible();
+  if (!isMobile) await expect(page.getByLabel('Cuenta de Julia')).toBeVisible();
   const me = await page.request.get(`${API_URL}/api/users/me`);
   expect(me.ok()).toBeTruthy();
 });

@@ -1,25 +1,25 @@
 <script lang="ts">
   import AdminShell from '../components/AdminShell.svelte';
-  import { fetchAdminProducts, createAdminProduct, updateAdminProduct } from '../lib/api/admin';
-  import { fetchProduct } from '../lib/api/catalog';
+  import { fetchAdminProduct, createAdminProduct, updateAdminProduct } from '../lib/api/admin';
 
   let { navigate, replaceNavigate, productId }: {
     navigate: (path: string) => void;
     replaceNavigate: (path: string) => void;
     productId?: string;
   } = $props();
-  let product = $state<{ id: string; name: string; description: string; price: number; stock: number; category: string; tags: string[] } | null>(null);
+  let product = $state<{ id: string; name: string; description: string; price: number; stock: number; minimumStock: number; category: string; tags: string[] } | null>(null);
   let productLoaded = $state(false);
   $effect(() => {
     if (!productId) {
       productLoaded = true;
       return;
     }
-    fetchProduct(productId).then(value => product = {
-      id: value.id, name: value.name, description: value.description, price: value.price,
-      stock: value.available ?? 0, category: value.category, tags: value.tags ?? [],
+    fetchAdminProduct(productId).then(value => {
+      product = {
+        id: value.id, name: value.name, description: value.description, price: value.price,
+        stock: value.stock, minimumStock: value.minimumStock, category: value.category, tags: value.tags ?? [],
+      };
     }).catch(() => replaceNavigate('/admin/productos')).finally(() => productLoaded = true);
-    fetchAdminProducts().catch(() => {});
   });
   const isEditing = $derived(Boolean(productId));
   const title = $derived(isEditing ? 'Editar producto' : 'Nuevo producto');
@@ -29,6 +29,7 @@
         description: product.description,
         price: product.price,
         stock: product.stock,
+        minimumStock: product.minimumStock,
         category: product.category.charAt(0).toUpperCase() + product.category.slice(1),
         tags: product.tags.join(', '),
       }
@@ -37,6 +38,7 @@
         description: '',
         price: 1,
         stock: 0,
+        minimumStock: 0,
         category: 'Dulces',
         tags: '',
       });
@@ -60,7 +62,7 @@
       description: values.get('description'),
       price: Number(values.get('price')),
       stock: Number(values.get('stock')),
-      minimumStock: 0,
+      minimumStock: Number(values.get('minimumStock')),
       category: values.get('category'),
       tags: String(values.get('tags') ?? '').split(',').map(tag => tag.trim()).filter(Boolean),
     })], { type: 'application/json' }));
@@ -127,16 +129,17 @@
 
 <svelte:head><title>{title} | DulcePack</title></svelte:head>
 
-<AdminShell {title} active="Productos" {navigate}>
+<AdminShell {title} active="Productos e inventario" {navigate}>
   <div class="product-layout">
     <section class="product-form-card" aria-labelledby="product-information-title">
       <h2 id="product-information-title">Información del producto</h2>
       <form onsubmit={saveProduct} oninput={clearStatus} aria-labelledby="product-information-title">
         <label>Nombre<input name="name" value={initialValues.name} required /></label>
         <label>Descripción<textarea name="description" required>{initialValues.description}</textarea></label>
-        <div class="field-row">
+        <div class="field-row inventory-fields">
           <label>Precio<input name="price" type="number" value={initialValues.price} min="0.01" step="0.01" required /></label>
           <label>Stock<input name="stock" type="number" value={initialValues.stock} min="0" step="1" required /></label>
+          <label>Stock mínimo<input name="minimumStock" type="number" value={initialValues.minimumStock} min="0" step="1" required /></label>
         </div>
         <label>Categoría
           <select name="category" value={initialValues.category} required>
@@ -201,6 +204,7 @@
   textarea { min-height: 112px; padding: 13px 14px; resize: vertical; }
   input:focus, textarea:focus, select:focus { border-color: var(--purple); outline: 0; box-shadow: 0 0 0 4px rgba(109, 40, 217, .12); }
   .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .inventory-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   form button {
     width: min(220px, 100%);
     min-height: 50px;
@@ -238,6 +242,8 @@
     .product-layout { grid-template-columns: 1fr; }
     .image-card { order: 2; }
     .upload-zone { min-height: 190px; }
+    .inventory-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .inventory-fields label:last-child { grid-column: 1 / -1; }
   }
   @media (max-width: 800px) {
     .product-layout { margin-top: 20px; gap: 16px; }
@@ -246,6 +252,7 @@
   @media (max-width: 520px) {
     .product-form-card, .image-card { padding: 18px; border-radius: 15px; }
     .field-row { grid-template-columns: 1fr; gap: 20px; }
+    .inventory-fields label:last-child { grid-column: auto; }
     h2 { font-size: 20px; }
     form button { width: 100%; }
     .upload-zone { min-height: 170px; padding: 18px; }

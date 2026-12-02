@@ -20,7 +20,8 @@ test('nuevo producto muestra el formulario con sus valores iniciales exactos', a
   await expect(page.getByLabel('Nombre')).toHaveValue('');
   await expect(page.getByLabel('Descripción')).toHaveValue('');
   await expect(page.getByLabel('Precio')).toHaveValue('1');
-  await expect(page.getByLabel('Stock')).toHaveValue('0');
+  await expect(page.getByLabel('Stock', { exact: true })).toHaveValue('0');
+  await expect(page.getByLabel('Stock mínimo')).toHaveValue('0');
   await expect(page.getByLabel('Categoría')).toHaveValue('Dulces');
   await expect(page.getByLabel('Etiquetas')).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Guardar producto' })).toBeVisible();
@@ -41,17 +42,19 @@ test('nuevo producto valida y persiste datos reales', async ({ page }) => {
   await expect(price).toHaveJSProperty('validity.valid', false);
   await expect(page).toHaveURL(/\/admin\/productos\/nuevo$/);
 
-  let created: { id: string } | undefined;
+  let created: { id: string; minimumStock: number } | undefined;
   try {
     await price.fill('125');
-    await page.getByLabel('Stock').fill('12');
+    await page.getByLabel('Stock', { exact: true }).fill('12');
+    await page.getByLabel('Stock mínimo').fill('4');
     await page.getByLabel('Categoría').selectOption('Dulces');
     await page.getByLabel('Etiquetas').fill('E2E, Prueba');
     await page.getByRole('button', { name: 'Guardar producto' }).click();
     await expect(page).toHaveURL(/\/admin\/productos$/);
     const products = await (await page.request.get(`${API_URL}/api/admin/products`)).json();
     created = products.find((product: { name: string }) => product.name === name);
-    expect(created).toBeTruthy();
+    expect(created).toBeDefined();
+    expect(created!.minimumStock).toBe(4);
   } finally {
     if (created) await deleteAdminProduct(page, created.id);
   }

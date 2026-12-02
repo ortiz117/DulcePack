@@ -22,8 +22,7 @@
 
   const routes: Partial<Record<(typeof adminSections)[number], string>> = {
     Resumen: '/admin/dashboard',
-    Productos: '/admin/productos',
-    Inventario: '/admin/inventario',
+    'Productos e inventario': '/admin/productos',
     Pedidos: '/admin/pedidos',
     Usuarios: '/admin/usuarios',
   };

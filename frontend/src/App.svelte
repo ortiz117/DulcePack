@@ -11,7 +11,6 @@
 
   import AdminDashboard from './pages/AdminDashboard.svelte';
   import AdminProducts from './pages/AdminProducts.svelte';
-  import AdminInventory from './pages/AdminInventory.svelte';
   import AdminNewProduct from './pages/AdminNewProduct.svelte';
   import AdminOrders from './pages/AdminOrders.svelte';
   import AdminUsers from './pages/AdminUsers.svelte';
@@ -33,6 +32,7 @@
   const isProtectedAdminPath = (value: string) => value === '/admin' || value.startsWith('/admin/');
 
   function normalizeAdminProductPath(value: string) {
+    if (value === '/admin/inventario') return '/admin/productos';
     if (
       value.startsWith('/admin/productos/')
       && value !== '/admin/productos/nuevo'
@@ -210,6 +210,7 @@
   }
 
   setContext('dulcepack-logout', logout);
+  setContext('dulcepack-is-admin', () => user?.role === 'ADMIN');
 
   async function completeOrder(details: CheckoutDetails) {
     if (!user) {
@@ -277,8 +278,6 @@
   <AdminOrders {navigate} />
 {:else if path === '/admin/productos'}
   <AdminProducts {navigate} />
-{:else if path === '/admin/inventario'}
-  <AdminInventory {navigate} />
 {:else if path === '/admin/dashboard'}
   <AdminDashboard {navigate} />
 {:else if path === '/registro'}
@@ -298,5 +297,5 @@
 {:else if path === '/catalogo'}
   <Catalog {navigate} {cartCount} {addToCart} />
 {:else}
-  <Home {navigate} {cartCount} {addToCart} />
+  <Home {navigate} {cartCount} {addToCart} {applyCouponCode} />
 {/if}

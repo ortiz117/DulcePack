@@ -25,7 +25,7 @@ test('el acceso general reconoce credenciales administrativas y abre el dashboar
   await page.getByLabel('Correo electrónico').fill('otro@dulcepack.mx');
   await page.getByLabel('Contraseña').fill('incorrecta');
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
-  await expect(page.getByRole('status')).toBeVisible();
+  await expect(page.getByRole('alert')).toBeVisible();
   await expect(page).toHaveURL(/\/iniciar-sesion$/);
 
   await page.getByLabel('Correo electrónico').fill(adminEmail);
@@ -64,8 +64,7 @@ test('el dashboard navega a todos los módulos administrativos reales', async ({
   await expect(page.getByRole('img', { name: 'Gráfica de ventas semanales' })).toBeVisible();
 
   for (const [section, path] of [
-    ['Productos', '/admin/productos'],
-    ['Inventario', '/admin/inventario'],
+    ['Productos e inventario', '/admin/productos'],
     ['Pedidos', '/admin/pedidos'],
     ['Usuarios', '/admin/usuarios'],
     ['Resumen', '/admin/dashboard'],

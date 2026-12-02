@@ -14,6 +14,7 @@
   } = $props();
   let accountName = $state<string | null>(sessionStorage.getItem('dulcepack-user-name'));
   const logoutSession = getContext<() => Promise<void>>('dulcepack-logout');
+  const hasAdminAccess = getContext<() => boolean>('dulcepack-is-admin');
 
   function openAccount() {
     history.pushState({}, '', '/iniciar-sesion');
@@ -23,6 +24,11 @@
   async function logout() {
     await logoutSession();
     accountName = null;
+  }
+
+  function openAdminPanel() {
+    history.pushState({}, '', '/admin/dashboard');
+    window.dispatchEvent(new PopStateEvent('popstate'));
   }
 </script>
 
@@ -41,6 +47,7 @@
        <button class="account" type="button" aria-label="Mi cuenta" onclick={openAccount}><span>Mi cuenta</span><Icon name="user" /></button>
      {/if}
      {#if accountName}<button class="logout" type="button" onclick={logout}>Cerrar sesión</button>{/if}
+     {#if hasAdminAccess()}<button class="admin-access" type="button" onclick={openAdminPanel}>Volver al panel administrativo</button>{/if}
      <button class="cart" type="button" onclick={() => oncart ? oncart() : onpending('Carrito')} aria-label={`Carrito: ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`}><Icon name="cart" /><span class="cart-count">{cartCount}</span></button>
   </div>
 </header>
@@ -56,16 +63,19 @@
   button { border: 0; background: none; padding: 8px 0; min-height: 44px; }
   .search { display: flex; align-items: center; gap: 10px; min-width: 220px; padding: 8px 16px; border-radius: 12px; background: var(--lavender); color: var(--muted); font-size: 13px; text-align: left; }
   .account :global(svg) { display: none; }
-  .logout { color: var(--purple); font-size: 13px; font-weight: 800; white-space: nowrap; }
+  .logout, .admin-access { color: var(--purple); font-size: 13px; font-weight: 800; white-space: nowrap; }
+  .admin-access { min-height: 40px; padding: 0 14px; border-radius: 10px; color: white; background: var(--purple); }
   .cart { display: flex; align-items: center; gap: 8px; color: var(--purple); }
   .cart-count { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 50px; background: var(--yellow); color: var(--ink); font-weight: 700; font-size: 12px; }
   @media (max-width: 1050px) { .search { min-width: auto; background: transparent; padding: 8px; } .search span { display: none; } nav { gap: 16px; } .site-header { gap: 20px; } }
-  @media (max-width: 760px) { nav { display: none; } .account span { display: none; } .account :global(svg) { display: block; } .logout { font-size: 12px; } }
+  @media (max-width: 900px) { nav { display: none; } .header-actions { gap: 12px; } .account span { display: none; } .account :global(svg) { display: block; } }
+  @media (max-width: 760px) { .account span { display: none; } .account :global(svg) { display: block; } .logout, .admin-access { font-size: 12px; } .admin-access { padding: 0 10px; } }
   @media (max-width: 600px) {
     .site-header { margin-top: 16px; margin-bottom: 20px; min-height: 64px; padding: 8px 16px; border-radius: 18px; }
     .header-actions { gap: 4px; } .search { padding: 8px; color: var(--muted); }
     .search :global(svg) { width: 18px; height: 18px; }
     .cart { gap: 4px; } .cart :global(svg) { width: 18px; height: 18px; }
     .cart-count { background: none; color: var(--purple); min-width: 12px; padding: 0; font-size: 14px; }
+    .admin-access { max-width: 108px; line-height: 1.15; }
   }
 </style>

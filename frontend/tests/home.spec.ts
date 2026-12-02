@@ -72,7 +72,7 @@ test('agregar actualiza el carrito real y se conserva al recargar', async ({ pag
   await expect(page.getByRole('button', { name: 'Carrito: 1 producto', exact: true })).toBeVisible();
   await add.click();
   await expect(page.getByRole('button', { name: 'Carrito: 2 productos', exact: true })).toBeVisible();
-  await expect(page.getByText(`${product.name} agregado al carrito.`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`${product.name} se agregó al carrito.`, { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Carrito: 2 productos', exact: true })).toBeVisible();
 });

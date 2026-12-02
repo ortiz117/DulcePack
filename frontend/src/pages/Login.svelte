@@ -39,7 +39,9 @@
 <main class="auth-page">
   <section class="auth-card">
     <aside class="brand-panel">
-      <Brand size="panel" onclick={(event) => { event.preventDefault(); navigate('/'); }} />
+      <div class="brand-wrap">
+        <Brand size="panel" onclick={(event) => { event.preventDefault(); navigate('/'); }} />
+      </div>
       <p>Tu próxima caja de antojos está a unos pasos.</p>
     </aside>
     <section class="form-panel" aria-labelledby="login-title">
@@ -76,6 +78,8 @@
   .auth-page { min-height: 100vh; padding: 24px 5%; display: grid; place-items: start center; background: #fff9fc; }
   .auth-card { width: min(1296px, 100%); min-height: 840px; display: grid; grid-template-columns: .86fr 1.14fr; overflow: hidden; border-radius: 28px; background: white; }
   .brand-panel { padding: 72px 56px; background: var(--purple); color: white; }
+  .brand-wrap { display: flex; justify-content: center; }
+  .brand-wrap :global(.brand-lockup) { align-items: center; }
   .brand-panel p { margin-top: 22px; font-size: 18px; }
   .form-panel { padding: 72px 96px; }
   form { width: min(440px, 100%); }

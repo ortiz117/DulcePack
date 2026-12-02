@@ -23,8 +23,14 @@ export interface AdminUser {
   createdAt: string;
 }
 
-export function fetchAdminProducts(): Promise<AdminProduct[]> {
-  return apiRequest<AdminProduct[]>('/api/admin/products');
+export function fetchAdminProducts(query = ''): Promise<AdminProduct[]> {
+  const normalizedQuery = query.trim();
+  const search = normalizedQuery ? `?query=${encodeURIComponent(normalizedQuery)}` : '';
+  return apiRequest<AdminProduct[]>(`/api/admin/products${search}`);
+}
+
+export function fetchAdminProduct(slug: string): Promise<AdminProduct> {
+  return apiRequest<AdminProduct>(`/api/admin/products/${encodeURIComponent(slug)}`);
 }
 
 export function createAdminProduct(form: FormData): Promise<AdminProduct> {

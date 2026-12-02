@@ -27,7 +27,7 @@ export const weeklySales: WeeklySale[] = [
   { day: 'D', label: 'Domingo', value: 190 },
 ];
 
-export const adminSections = ['Resumen', 'Productos', 'Inventario', 'Pedidos', 'Usuarios'] as const;
+export const adminSections = ['Resumen', 'Productos e inventario', 'Pedidos', 'Usuarios'] as const;
 
 export type InventoryMetric = {
   label: string;

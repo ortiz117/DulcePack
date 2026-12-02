@@ -11,7 +11,12 @@
   import heroImage from '../assets/fiesta-hero.webp';
   import type { CategoryId, Product } from '../types/product';
 
-  let { navigate, cartCount, addToCart }: { navigate: (path: string) => void; cartCount: number; addToCart: (product: Product, quantity?: number) => void } = $props();
+  let { navigate, cartCount, addToCart, applyCouponCode }: {
+    navigate: (path: string) => void;
+    cartCount: number;
+    addToCart: (product: Product, quantity?: number) => void;
+    applyCouponCode: (code: string) => Promise<void> | void;
+  } = $props();
   let categories = $state<Category[]>([]);
   let featuredProducts = $state<Product[]>([]);
   let loadError = $state('');
@@ -48,6 +53,14 @@
   function addDemoProduct(product: Product) {
     addToCart(product);
   }
+  async function activatePromotion() {
+    if (cartCount === 0) {
+      navigate('/catalogo');
+      return;
+    }
+    await applyCouponCode('DULCE50');
+    navigate('/carrito');
+  }
 </script>
 
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -59,7 +72,7 @@
     <div class="search-row"><input id="favorite-search" bind:this={searchInput} type="search" bind:value={query} placeholder="Prueba con gomitas o chocolate" onkeydown={(event) => { if (event.key === 'Escape') void toggleSearch(); }} /><button type="button" onclick={toggleSearch}>Cerrar búsqueda</button></div>
     <p>Busca entre los productos destacados de Inicio.</p>
   </div>
-  <section class="hero" id="promociones" aria-labelledby="hero-title" hidden={searchActive}>
+  <section class="hero" aria-labelledby="hero-title" hidden={searchActive}>
     <div class="hero-copy">
       <span class="eyebrow"><span class="desktop-text">¡Sabor de la semana!</span><span class="mobile-text">Nuevo</span></span>
       <h1 id="hero-title">Antojos para<br />cada momento</h1>
@@ -67,6 +80,20 @@
       <Button variant="pink" onclick={() => navigate('/catalogo')}><span class="desktop-text">Explorar catálogo</span><span class="mobile-text">Ver catálogo</span></Button>
     </div>
     <img class="hero-image" src={heroImage} alt="Paquete Fiesta morado rodeado de confeti rosa y amarillo" width="590" height="334" fetchpriority="high" />
+  </section>
+
+  <section class="promotion" id="promociones" aria-labelledby="promotion-title" hidden={searchActive}>
+    <div>
+      <span class="promotion-label">Promoción activa</span>
+      <h2 id="promotion-title">Ahorra $50 MXN con DULCE50</h2>
+      <p>Aplica el código en tu carrito y recibe $50 MXN de descuento en tu pedido. El descuento se conserva mientras continúas agregando productos.</p>
+    </div>
+    <div class="promotion-actions">
+      <button class="apply-promotion" type="button" onclick={activatePromotion}>
+        {cartCount > 0 ? 'Aplicar DULCE50 al carrito' : 'Elegir productos para usar DULCE50'}
+      </button>
+      <button class="browse-promotion" type="button" onclick={() => navigate('/catalogo')}>Explorar productos</button>
+    </div>
   </section>
 
   <section class="categories" id="categorias" aria-labelledby="category-title" hidden={searchActive}>
@@ -102,11 +129,20 @@
 
 
   .hero { background: var(--purple); color: white; border-radius: 30px; padding: 48px; display: grid; grid-template-columns: 1fr 1.05fr; gap: 48px; align-items: center; min-height: 430px; }
-  .hero[hidden], .categories[hidden], .benefits[hidden] { display: none; }
+  .hero[hidden], .promotion[hidden], .categories[hidden], .benefits[hidden] { display: none; }
   .eyebrow { display: inline-flex; background: var(--yellow); color: var(--ink); padding: 6px 12px; font-size: 12px; border-radius: 50px; }
   h1 { font: 600 clamp(32px, 3.7vw, 54px)/1.08 'Fredoka Variable', sans-serif; letter-spacing: -.02em; margin: 18px 0 14px; }
   .hero-copy > p { max-width: 460px; font-size: 16px; line-height: 1.5; margin: 0 0 20px; }
   .hero-image { display: block; width: 100%; height: auto; border-radius: 24px; }
+  .promotion { margin-top: 30px; padding: 28px 32px; display: flex; align-items: center; justify-content: space-between; gap: 32px; border: 2px solid #f2c94c; border-radius: 22px; background: #fff8d7; }
+  .promotion > div:first-child { max-width: 680px; }
+  .promotion-label { display: inline-flex; padding: 6px 11px; border-radius: 999px; color: white; background: #a51d5e; font-size: 12px; font-weight: 800; }
+  .promotion h2 { margin: 12px 0 8px; color: var(--ink); font: 700 28px/1.2 'Fredoka Variable', sans-serif; }
+  .promotion p { margin: 0; color: var(--muted); line-height: 1.55; }
+  .promotion-actions { min-width: 240px; display: grid; gap: 10px; }
+  .promotion-actions button { min-height: 46px; padding: 0 18px; border-radius: 12px; font-weight: 800; }
+  .apply-promotion { border: 0; color: white; background: var(--purple); }
+  .browse-promotion { border: 1px solid var(--purple); color: var(--purple); background: white; }
   .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 28px; }
   .section-heading h2 { margin: 0; font: 600 28px/1.3 'Fredoka Variable', sans-serif; }
   .section-heading a { color: var(--purple); text-decoration: none; font-size: 14px; font-weight: 700; padding: 12px 0; }
@@ -131,6 +167,8 @@
     .hero { padding: 32px; gap: 24px; min-height: 360px; }
     .product-grid { gap: 16px; } .category { padding: 18px 14px; } .category > span { font-size: 20px; }
     .benefits { gap: 20px; }
+    .promotion { align-items: stretch; flex-direction: column; }
+    .promotion-actions { min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (min-width: 601px) and (max-width: 850px) { .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 600px) {
@@ -141,6 +179,9 @@
     h1 { font-size: 36px; line-height: 1.2; margin: 14px 0 16px; letter-spacing: 0; }
     .hero-copy :global(.button) { width: auto; min-width: 150px; }
     .categories { margin-top: 20px; }
+    .promotion { margin-top: 20px; padding: 22px 20px; }
+    .promotion h2 { font-size: 24px; }
+    .promotion-actions { grid-template-columns: 1fr; }
     .section-heading { margin-bottom: 20px; }
     .section-heading h2 { font-size: 24px; }
     .section-heading > a { display: none; }

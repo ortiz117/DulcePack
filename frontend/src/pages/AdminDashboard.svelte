@@ -29,8 +29,7 @@
   const maxSale = $derived(Math.max(1, ...weeklySales.map(sale => sale.value)));
   const sectionPaths: Record<(typeof adminSections)[number], string> = {
     Resumen: '/admin/dashboard',
-    Productos: '/admin/productos',
-    Inventario: '/admin/inventario',
+    'Productos e inventario': '/admin/productos',
     Pedidos: '/admin/pedidos',
     Usuarios: '/admin/usuarios',
   };
@@ -109,9 +108,8 @@
       <aside class="quick-actions" aria-labelledby="actions-title">
         <h2 id="actions-title">Acciones rápidas</h2>
         <div class="action-buttons">
-          <button class="primary-action" type="button" onclick={() => navigateToSection('Productos')}>Gestionar productos</button>
+          <button class="primary-action" type="button" onclick={() => navigateToSection('Productos e inventario')}>Gestionar productos e inventario</button>
           <button type="button" onclick={() => navigateToSection('Pedidos')}>Revisar pedidos</button>
-          <button type="button" onclick={() => navigateToSection('Inventario')}>Actualizar inventario</button>
         </div>
       </aside>
     </section>

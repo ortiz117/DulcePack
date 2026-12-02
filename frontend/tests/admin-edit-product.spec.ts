@@ -12,7 +12,7 @@ test('un id de producto desconocido reemplaza la ruta y atrás no vuelve a atrap
   });
 
   await expect(page).toHaveURL(/\/admin\/productos$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Productos' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Productos e inventario' })).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
@@ -29,7 +29,7 @@ for (const malformedPath of [
     await page.goto(malformedPath);
 
     await expect(page).toHaveURL(/\/admin\/productos$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Productos' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Productos e inventario' })).toBeVisible();
   });
 }
 
@@ -50,9 +50,25 @@ test('editar otra fila precarga los datos del producto seleccionado', async ({ p
   await expect(page.getByLabel('Nombre')).toHaveValue(product.name);
   await expect(page.getByLabel('Descripción')).toHaveValue(product.description);
   await expect(page.getByLabel('Precio')).toHaveValue(String(product.price));
-  await expect(page.getByLabel('Stock')).toHaveValue(String(product.stock));
+  await expect(page.getByLabel('Stock', { exact: true })).toHaveValue(String(product.stock));
   await expect(page.getByLabel('Categoría')).toHaveValue(product.category.charAt(0).toUpperCase() + product.category.slice(1));
   await expect(page.getByLabel('Etiquetas')).toHaveValue(product.tags.join(', '));
+});
+
+test('editar carga el detalle aunque el producto no aparezca en el listado limitado', async ({ page }) => {
+  await enableAdminSession(page);
+  const product = await (await page.request.get(`${API_URL}/api/admin/products/fiesta`)).json();
+  await page.route(`${API_URL}/api/admin/products`, route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: '[]',
+  }));
+
+  await page.goto('/admin/productos/fiesta/editar');
+
+  await expect(page.getByLabel('Nombre')).toHaveValue(product.name);
+  await expect(page.getByLabel('Stock', { exact: true })).toHaveValue(String(product.stock));
+  await expect(page.getByLabel('Stock mínimo')).toHaveValue(String(product.minimumStock));
 });
 
 test('cambiar entre categorías de edición selecciona la categoría de cada producto sin estado residual', async ({ page }) => {

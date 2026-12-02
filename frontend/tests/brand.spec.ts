@@ -46,3 +46,25 @@ test('la marca conserva proporciones y no desborda en escritorio ni móvil', asy
     expect(metrics.right).toBeLessThanOrEqual(metrics.viewport);
   }
 });
+
+test('el logo del inicio de sesión queda centrado en su panel', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/iniciar-sesion');
+    const panel = page.locator('.brand-panel');
+    const brand = panel.getByRole('link', { name: 'DulcePack, inicio' });
+    const mark = brand.locator('img[data-brand-part="mark"]');
+    const wordmark = brand.locator('img[data-brand-part="wordmark"]');
+    const [panelBox, markBox, wordmarkBox] = await Promise.all([
+      panel.boundingBox(), mark.boundingBox(), wordmark.boundingBox(),
+    ]);
+    expect(panelBox).not.toBeNull();
+    expect(markBox).not.toBeNull();
+    expect(wordmarkBox).not.toBeNull();
+    const panelCenter = panelBox!.x + panelBox!.width / 2;
+    const markCenter = markBox!.x + markBox!.width / 2;
+    const wordmarkCenter = wordmarkBox!.x + wordmarkBox!.width / 2;
+    expect(Math.abs(panelCenter - markCenter)).toBeLessThanOrEqual(2);
+    expect(Math.abs(panelCenter - wordmarkCenter)).toBeLessThanOrEqual(2);
+  }
+});
