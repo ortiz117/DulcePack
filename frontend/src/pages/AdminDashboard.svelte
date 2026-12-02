@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { getContext } from 'svelte';
   import { adminSections } from '../data/admin';
   import { fetchOrderReport } from '../lib/api/orders';
   import type { OrderReport } from '../lib/api/orders';
-  import { logout as logoutRequest, currentUser } from '../lib/api/auth';
+  import { currentUser } from '../lib/api/auth';
   import { fetchAdminProducts } from '../lib/api/admin';
 
   let { navigate }: { navigate: (path: string) => void } = $props();
@@ -11,6 +12,7 @@
   let report = $state<OrderReport | null>(null);
   let adminName = $state('Admin');
   let activeProductsCount = $state(0);
+  const logout = getContext<() => Promise<void>>('dulcepack-logout');
   $effect(() => {
     fetchOrderReport().then(value => report = value).catch(error => notice = error.message);
     currentUser().then(value => adminName = value.displayName.split(/\\s+/)[0]).catch(() => {});
@@ -38,14 +40,6 @@
     navigate(sectionPaths[section]);
   }
 
-  async function logout() {
-    try {
-      await logoutRequest();
-    } finally {
-      sessionStorage.removeItem('dulcepack-admin-session');
-    }
-    navigate('/admin');
-  }
 </script>
 
 <svelte:head><title>Resumen administrativo | DulcePack</title></svelte:head>
@@ -66,6 +60,7 @@
         <button class:active={index === 0} type="button" aria-current={index === 0 ? 'page' : undefined} onclick={() => navigateToSection(section)}>{section}</button>
       {/each}
     </nav>
+    <button class="storefront" type="button" onclick={() => navigate('/')}>Ir a la tienda</button>
     <button class="logout" type="button" onclick={logout}>Cerrar sesión</button>
   </aside>
 
@@ -146,7 +141,7 @@
   .sidebar-head p { margin: 7px 0 0; font-size: 13px; }
   .close-menu { display: none; }
   nav { display: grid; gap: 10px; }
-  nav button, .logout {
+  nav button, .storefront, .logout {
     min-height: 48px;
     padding: 0 14px;
     border: 0;
@@ -157,7 +152,7 @@
     text-align: left;
     transition: background .16s ease, color .16s ease, transform .16s ease;
   }
-  nav button:hover, .logout:hover { background: rgba(255,255,255,.12); transform: translateX(2px); }
+  nav button:hover, .storefront:hover, .logout:hover { background: rgba(255,255,255,.12); transform: translateX(2px); }
   nav button.active { color: var(--ink); background: var(--yellow); }
   .logout { margin-top: auto; }
   .dashboard-main { min-width: 0; }

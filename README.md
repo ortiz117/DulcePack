@@ -1,96 +1,102 @@
 # DulcePack 🍬
 
-DulcePack es un proyecto académico de comercio electrónico para paquetes de dulces y snacks. Incluye una experiencia de compra responsive para clientes y un panel administrativo de demostración.
+DulcePack es un proyecto académico de comercio electrónico para paquetes de dulces y snacks. Incluye una experiencia responsive para clientes, un panel administrativo y una API REST con persistencia en PostgreSQL.
 
-## Estado del proyecto
+## Estado actual
 
-El frontend del prototipo está implementado con todas las pantallas identificadas en los diseños de Figma.
+El estado actual conecta el frontend con el backend para los flujos principales:
 
-El frontend conserva datos mock para el carrito, pedidos y métricas, mientras que el backend ya expone autenticación segura, usuarios, catálogo e inventario con PostgreSQL y Flyway. Los pagos y la persistencia de pedidos todavía no están implementados.
+- Registro, inicio y cierre de sesión con cookies HttpOnly y protección CSRF.
+- Recuperación de contraseña mediante token y correo configurable.
+- Catálogo, búsqueda, detalle de producto e inventario real.
+- Carrito persistente mediante cookie, promociones y reservas de existencias.
+- Creación de pedidos desde el carrito real con idempotencia.
+- Consulta y actualización administrativa de productos, inventario, pedidos y usuarios.
+- Reporte administrativo de pedidos.
 
-## Funcionalidades implementadas
-
-### Cliente
-
-- Inicio, promociones, categorías y productos destacados.
-- Catálogo con búsqueda y filtros.
-- Detalle de producto y selección de cantidad.
-- Carrito con actualización y eliminación de productos.
-- Checkout y confirmación de pedido demostrativo.
-- Registro e inicio de sesión demostrativos.
-- Diseño responsive para escritorio, tablet y móvil.
-
-### Administración
-
-- Acceso administrativo demostrativo.
-- Dashboard con métricas, gráfica y accesos rápidos.
-- Listado y búsqueda de productos.
-- Creación y edición de productos en modo demostración.
-- Selección y arrastre de imágenes con validación local.
-- Inventario con métricas y estados de existencias.
-- Listado de pedidos y consulta demostrativa de detalles.
-- Listado de usuarios.
-- Navegación protegida mediante una sesión local de demostración.
+El pago continúa siendo una simulación académica: no existe integración con una pasarela ni se procesan cargos reales.
 
 ## Tecnologías
 
 | Capa | Tecnología |
 | --- | --- |
 | Frontend | Svelte 5, TypeScript y Vite |
-| Pruebas | Playwright y axe-core |
-| Fuentes | Fredoka y Nunito mediante Fontsource |
-| Backend futuro | Java con Spring Boot |
-| Base de datos futura | PostgreSQL |
+| Pruebas frontend | Playwright, axe-core y svelte-check |
+| Backend | Java 21 y Spring Boot 4 |
+| Seguridad | Spring Security, cookies HttpOnly y CSRF |
+| Persistencia | PostgreSQL, Spring Data JPA y Flyway |
+| Pruebas backend | JUnit, MockMvc, H2 y Testcontainers |
 | Diseño | Figma |
 
 ## Estructura
 
 ```text
 DulcePack/
-├── frontend/
-│   ├── src/
-│   │   ├── assets/
-│   │   ├── components/
-│   │   ├── data/
-│   │   ├── pages/
-│   │   ├── styles/
-│   │   ├── types/
-│   │   ├── App.svelte
-│   │   └── main.ts
-│   ├── tests/
-│   ├── design-review/
-│   ├── package.json
-│   └── playwright.config.ts
-├── backend/                 # API Spring Boot: identidad, catálogo e inventario
+├── frontend/                 # Aplicación Svelte y pruebas Playwright
+├── backend/                  # API Spring Boot y migraciones Flyway
+├── RECOVERY_CHECKPOINT.md    # Contexto de recuperación de la rama
 ├── README.md
 └── RESUME.md
 ```
 
-## Ejecución local
+## Requisitos
 
-Requisitos: Node.js y npm.
+- Java 21.
+- Node.js y npm.
+- PostgreSQL.
+- Docker opcional para ejecutar las pruebas PostgreSQL con Testcontainers.
+
+## Preparar PostgreSQL
+
+Crea una base y un usuario local. Los valores predeterminados del perfil `dev` son:
+
+```text
+Base: dulcepack
+Usuario: dulcepack
+Puerto: 5432
+```
+
+Puedes usar otros valores mediante `DB_URL`, `DB_USERNAME` y `DB_PASSWORD`.
+
+## Ejecutar el backend
+
+Desde `backend/`:
 
 ```bash
-cd frontend
-npm install
+export SPRING_PROFILES_ACTIVE=dev
+export DB_URL=jdbc:postgresql://localhost:5432/dulcepack
+export DB_USERNAME=dulcepack
+export DB_PASSWORD='contraseña-local'
+export SECURE_COOKIES=false
+
+bash ./mvnw spring-boot:run
+```
+
+La API queda disponible en `http://localhost:8080`. `SECURE_COOKIES=false` debe usarse únicamente durante el desarrollo HTTP local.
+
+### Crear el primer administrador
+
+En el primer arranque puedes definir:
+
+```bash
+export ADMIN_EMAIL=admin@example.com
+export ADMIN_PASSWORD='una-contraseña-segura'
+export ADMIN_DISPLAY_NAME='Administrador'
+```
+
+La cuenta se crea solo si no existe. No guardes estas credenciales en el repositorio; retira las variables después del bootstrap si ya no son necesarias.
+
+## Ejecutar el frontend
+
+Desde `frontend/`:
+
+```bash
+npm ci
+export VITE_API_BASE_URL=http://localhost:8080
 npm run dev -- --port 5173 --strictPort
 ```
 
-Abrir:
-
-```text
-http://127.0.0.1:5173/
-```
-
-## Acceso administrativo de demostración
-
-```text
-URL:        http://127.0.0.1:5173/admin
-Correo:     admin@dulcepack.mx
-Contraseña: DulcePack2026
-```
-
-Estas credenciales y la sesión guardada en `sessionStorage` son exclusivamente demostrativas. No constituyen autenticación apta para producción.
+Abre `http://localhost:5173/`. Usa el mismo hostname (`localhost` o `127.0.0.1`) para frontend y backend; mezclar ambos impide compartir correctamente las cookies de sesión, carrito y CSRF.
 
 ## Rutas principales
 
@@ -99,12 +105,13 @@ Estas credenciales y la sesión guardada en `sessionStorage` son exclusivamente 
 ```text
 /
 /catalogo
-/producto/:id
+/producto/:slug
 /carrito
 /checkout
 /confirmacion
 /iniciar-sesion
 /registro
+/recuperar
 ```
 
 ### Administración
@@ -114,41 +121,68 @@ Estas credenciales y la sesión guardada en `sessionStorage` son exclusivamente 
 /admin/dashboard
 /admin/productos
 /admin/productos/nuevo
-/admin/productos/:id/editar
+/admin/productos/:slug/editar
 /admin/inventario
 /admin/pedidos
 /admin/usuarios
 ```
 
+## Configuración relevante
+
+| Variable | Uso |
+| --- | --- |
+| `VITE_API_BASE_URL` | URL de la API consumida por el frontend |
+| `CORS_ALLOWED_ORIGINS` | Orígenes autorizados por el backend |
+| `SECURE_COOKIES` | Cookies `Secure`; usa `false` solo en HTTP local |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Bootstrap opcional del primer administrador |
+| `PASSWORD_RESET_BASE_URL` | Ruta pública para recuperación; por defecto `http://localhost:5173/recuperar` |
+| `MAIL_ENABLED` | Activa el envío SMTP de recuperación |
+| `CART_SHIPPING_FEE` | Costo de envío calculado por el servidor |
+| `CART_DEFAULT_COUPON` | Cupón configurado por defecto |
+
+La configuración completa del backend está documentada en `backend/README.md`.
+
 ## Verificación
 
-Desde `frontend/`:
+Backend:
 
 ```bash
+cd backend
+bash ./mvnw clean verify
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm ci
 npm run check
 npm run build
+```
+
+Pruebas end-to-end, con backend y PostgreSQL activos:
+
+```bash
+export E2E_ADMIN_PASSWORD='contraseña-del-admin-de-pruebas'
+export E2E_CLIENT_PASSWORD='contraseña-de-cliente-de-pruebas'
+export E2E_API_URL=http://localhost:8080
+export VITE_API_BASE_URL=http://localhost:8080
 npm test
 ```
 
-Playwright prueba proyectos de escritorio y móvil. Las suites incluyen navegación, validaciones, rutas protegidas, comportamiento responsive, ausencia de overflow horizontal y comprobaciones automáticas WCAG A/AA con axe-core.
+Las pruebas que utilizan Testcontainers se ejecutan contra PostgreSQL real cuando Docker está disponible; sin Docker se omiten y deben considerarse pendientes de verificación.
 
-Fallo preexistente documentado en `tests/home.spec.ts` (ajeno al módulo de carrito y promociones): tres casos esperaban encontrar `#categorias` con el botón «Gomitas» y agotan el tiempo de espera de 30 s porque esa categoría ya no se muestra en el estado actual de `src/data/home.ts`. Se comprobó que los tres fallos se reproducen sin los cambios de carrito. El resto de la suite pasa (117 aprobadas, 4 omitidas). Su corrección requiere actualizar esos casos de inicio y no forma parte de este módulo.
+## Notas de desarrollo
 
-Si Chromium no está instalado para Playwright:
+- Ejecuta Maven con `clean` después de cambiar entre ramas que contengan migraciones Flyway diferentes. Los recursos copiados previamente en `backend/target/classes` pueden provocar falsos conflictos de versiones.
+- Las migraciones publicadas no deben editarse. Agrega una nueva migración con el siguiente número disponible.
+- El frontend debe enviar `FormData` sin fijar manualmente `Content-Type`; el navegador genera el `boundary` multipart.
+- Los pedidos se construyen desde el carrito persistido en el servidor. El cliente no define productos, precios ni totales.
+- No se deben subir cambios o ramas sin autorización explícita del propietario del repositorio.
 
-```bash
-npx playwright install chromium
-```
+## Limitaciones conocidas
 
-## Limitaciones
-
-- Todos los productos, usuarios, pedidos, métricas y credenciales son mock.
-- El carrito y las sesiones son efímeros y se reinician al recargar o cerrar la sesión correspondiente.
-- El panel admin todavía usa datos mock; la API ya persiste productos, inventario e imágenes en PostgreSQL.
-- El checkout no procesa pagos ni crea pedidos reales.
-- El backend implementa identidad, catálogo e inventario; pedidos, carrito y pagos siguen siendo mock.
-- La aplicación se ha verificado principalmente con Chromium automatizado; falta validación manual en otros navegadores y dispositivos físicos.
-
-## Próxima etapa
-
-La siguiente fase técnica es conectar el frontend a los endpoints del backend mediante `src/lib/api/catalog.ts`, y posteriormente implementar carrito, pedidos y pagos reales.
+- No existe procesamiento de pagos reales.
+- La suite Playwright completa requiere servicios y credenciales E2E configurados.
+- Las pruebas PostgreSQL de concurrencia y migración requieren Docker/Testcontainers.
+- Parte del texto visual heredado del prototipo todavía puede mencionar datos de demostración y debe revisarse durante la estabilización final.

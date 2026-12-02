@@ -36,8 +36,8 @@ for (const malformedPath of [
 test('editar producto exige una sesión administrativa activa', async ({ page }) => {
   await page.goto('/admin/productos/fiesta/editar');
 
-  await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Acceso administrativo' })).toBeVisible();
+  await expect(page).toHaveURL(/\/iniciar-sesion$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Bienvenido de nuevo' })).toBeVisible();
 });
 
 test('editar otra fila precarga los datos del producto seleccionado', async ({ page }) => {

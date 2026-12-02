@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
-export const API_URL = env.E2E_API_URL ?? 'http://127.0.0.1:8080';
+export const API_URL = env.E2E_API_URL ?? 'http://localhost:8080';
 export const ADMIN_EMAIL = env.E2E_ADMIN_EMAIL ?? 'admin@dulcepack.mx';
 export const CLIENT_EMAIL = env.E2E_CLIENT_EMAIL ?? 'e2e-client@dulcepack.test';
 

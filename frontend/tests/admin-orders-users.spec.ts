@@ -27,7 +27,7 @@ test('usuarios muestra las cuentas reales de la API', async ({ page }) => {
 
 test('usuarios exige sesión y se abre desde la navegación administrativa', async ({ page, isMobile }) => {
   await page.goto('/admin/usuarios');
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/iniciar-sesion$/);
 
   await enableAdminSession(page);
   await page.goto('/admin/pedidos');

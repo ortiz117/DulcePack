@@ -20,6 +20,7 @@
   let submitting = $state(false);
   let showPassword = $state(false);
   let showConfirmation = $state(false);
+  const passwordPattern = '(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{12,72}';
 
   const passwordRequirements = $derived([
     { label: 'Entre 12 y 72 caracteres', met: password.length >= 12 && password.length <= 72 },
@@ -138,7 +139,6 @@
       <form onsubmit={submit} novalidate aria-busy={submitting}>
         <h1 id="register-title">Crea tu cuenta</h1>
         <p class="intro">Regístrate para guardar pedidos y comprar más rápido.</p>
-
         <label for="register-name">Nombre completo</label>
         <input
           id="register-name"
@@ -175,6 +175,8 @@
             type={showPassword ? 'text' : 'password'}
             required
             minlength="12"
+            maxlength="72"
+            pattern={passwordPattern}
             autocomplete="new-password"
             bind:value={password}
             placeholder="Entre 12 y 72 caracteres"
@@ -213,6 +215,8 @@
             type={showConfirmation ? 'text' : 'password'}
             required
             minlength="12"
+            maxlength="72"
+            pattern={passwordPattern}
             autocomplete="new-password"
             bind:value={confirmation}
             placeholder="Repite tu contraseña"

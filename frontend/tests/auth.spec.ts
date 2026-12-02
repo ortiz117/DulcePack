@@ -92,7 +92,6 @@ test('el registro refleja la política de contraseña y no envía datos inválid
 
   const invalidPasswords = [
     ['Aa1!short', 'La contraseña debe tener entre 12 y 72 caracteres.'],
-    [`Aa1!${'a'.repeat(69)}`, 'La contraseña debe tener entre 12 y 72 caracteres.'],
     ['password123!', 'Incluye al menos una letra mayúscula.'],
     ['PASSWORD123!', 'Incluye al menos una letra minúscula.'],
     ['Password!!!!', 'Incluye al menos un número.'],
@@ -106,6 +105,10 @@ test('el registro refleja la política de contraseña y no envía datos inválid
     await expect(page.getByText(message, { exact: true })).toBeVisible();
   }
   expect(registrationRequests).toBe(0);
+
+  await page.getByLabel('Contraseña', { exact: true }).fill(`Aa1!${'a'.repeat(69)}`);
+  await expect(page.getByLabel('Contraseña', { exact: true })).toHaveValue(`Aa1!${'a'.repeat(68)}`);
+  await expect(page.getByTestId('password-character-count')).toHaveText('72/72 caracteres');
 
   await page.getByLabel('Contraseña', { exact: true }).fill('Password123!');
   await expect(page.getByTestId('password-character-count')).toHaveText('12/72 caracteres');
@@ -170,7 +173,9 @@ test('el registro presenta mensajes claros para límite de solicitudes y conexi�
   await page.route(`${API_URL}/api/auth/register`, async route => route.abort('failed'));
   await fillValidRegistration(page);
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
-  await expect(page.getByText('No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Crea tu cuenta' }).getByRole('alert')).toHaveText(
+    'No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
+  );
 });
 
 test('el registro bloquea envíos duplicados mientras la solicitud está en curso', async ({ page }) => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setContext } from 'svelte';
   import Home from './pages/Home.svelte';
   import Catalog from './pages/Catalog.svelte';
   import ProductDetail from './pages/ProductDetail.svelte';
@@ -7,7 +8,7 @@
   import Confirmation from './pages/Confirmation.svelte';
   import Login from './pages/Login.svelte';
   import Register from './pages/Register.svelte';
-  import AdminLogin from './pages/AdminLogin.svelte';
+
   import AdminDashboard from './pages/AdminDashboard.svelte';
   import AdminProducts from './pages/AdminProducts.svelte';
   import AdminInventory from './pages/AdminInventory.svelte';
@@ -29,7 +30,7 @@
   type ToastType = 'success' | 'error' | 'warning' | 'info';
 
   const adminProductEditPath = /^\/admin\/productos\/([^/]+)\/editar$/;
-  const isProtectedAdminPath = (value: string) => value.startsWith('/admin/');
+  const isProtectedAdminPath = (value: string) => value === '/admin' || value.startsWith('/admin/');
 
   function normalizeAdminProductPath(value: string) {
     if (
@@ -40,12 +41,7 @@
     return value;
   }
 
-  function resolvePath(value: string) {
-    if (isProtectedAdminPath(value) && sessionStorage.getItem('dulcepack-admin-session') !== 'active') return '/admin';
-    return normalizeAdminProductPath(value);
-  }
-
-  const initialPath = resolvePath(window.location.pathname);
+  const initialPath = normalizeAdminProductPath(window.location.pathname);
   if (initialPath !== window.location.pathname) history.replaceState({}, '', initialPath);
   let path = $state(initialPath);
   let editProductId = $derived(path.match(adminProductEditPath)?.[1] ?? '');
@@ -64,6 +60,7 @@
   let noticeType = $state<ToastType>('info');
   let noticeId = $state(0);
   let user = $state<SessionUser | null>(null);
+  let authReady = $state(false);
   let orderCode = $state('');
   let lastOrder = $state<Order | null>(null);
 
@@ -119,16 +116,33 @@
     return fetchCart().then(applySummary).catch(fail).finally(() => loading = false);
   }
 
+  function clearSessionState() {
+    user = null;
+    sessionStorage.removeItem('dulcepack-user-name');
+    sessionStorage.removeItem('dulcepack-admin-session');
+  }
+
+  function resolvePath(value: string) {
+    const normalized = normalizeAdminProductPath(value);
+    if (!isProtectedAdminPath(normalized) || !authReady) return normalized;
+    if (user?.role !== 'ADMIN') return '/iniciar-sesion';
+    return normalized === '/admin' ? '/admin/dashboard' : normalized;
+  }
+
   loadCart();
   currentUser().then(value => {
     user = value;
     sessionStorage.setItem('dulcepack-user-name', value.displayName.split(/\s+/)[0]);
-    if (isProtectedAdminPath(path) && value.role !== 'ADMIN') updatePath('/admin', { replace: true });
+    if (value.role === 'ADMIN') sessionStorage.setItem('dulcepack-admin-session', 'active');
+    else sessionStorage.removeItem('dulcepack-admin-session');
+
+    if (isProtectedAdminPath(path)) {
+      updatePath(value.role === 'ADMIN' ? (path === '/admin' ? '/admin/dashboard' : path) : '/iniciar-sesion', { replace: true });
+    }
   }).catch(() => {
-    user = null;
-    sessionStorage.removeItem('dulcepack-admin-session');
-    if (isProtectedAdminPath(path)) updatePath('/admin', { replace: true });
-  });
+    clearSessionState();
+    if (isProtectedAdminPath(path)) updatePath('/iniciar-sesion', { replace: true });
+  }).finally(() => authReady = true);
 
   async function addToCart(product: Product, quantity = 1) {
     try {
@@ -160,9 +174,16 @@
     try {
       const result = await loginRequest(email, password);
       user = result.user;
+      authReady = true;
       sessionStorage.setItem('dulcepack-user-name', result.user.displayName.split(/\s+/)[0]);
       await loadCart();
-      navigate('/');
+      if (result.user.role === 'ADMIN') {
+        sessionStorage.setItem('dulcepack-admin-session', 'active');
+        navigate('/admin/dashboard');
+      } else {
+        sessionStorage.removeItem('dulcepack-admin-session');
+        navigate('/');
+      }
     } catch (error) { fail(error); }
   }
 
@@ -176,14 +197,19 @@
   }
 
   async function logout() {
+    const wasAdminPath = isProtectedAdminPath(path);
     try {
       await logoutRequest();
-      user = null;
-      sessionStorage.removeItem('dulcepack-user-name');
+    } catch (error) {
+      fail(error);
+    } finally {
+      clearSessionState();
       await loadCart();
-      navigate('/');
-    } catch (error) { fail(error); }
+      navigate(wasAdminPath ? '/iniciar-sesion' : '/');
+    }
   }
+
+  setContext('dulcepack-logout', logout);
 
   async function completeOrder(details: CheckoutDetails) {
     if (!user) {
@@ -237,7 +263,9 @@
     <Toast message={notice} type={noticeType} onclose={() => notice = ''} />
   {/key}
 {/if}
-{#if path === '/admin/productos/nuevo'}
+{#if isProtectedAdminPath(path) && !authReady}
+  <main class="auth-loading" aria-live="polite">Validando sesión…</main>
+{:else if path === '/admin/productos/nuevo'}
   <AdminNewProduct {navigate} {replaceNavigate} />
 {:else if editProductId}
   {#key editProductId}
@@ -253,8 +281,6 @@
   <AdminInventory {navigate} />
 {:else if path === '/admin/dashboard'}
   <AdminDashboard {navigate} />
-{:else if path === '/admin'}
-  <AdminLogin {navigate} />
 {:else if path === '/registro'}
   <Register {navigate} {register} />
 {:else if path === '/recuperar'}
